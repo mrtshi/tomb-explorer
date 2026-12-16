@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101a17" />
+    <title>Tomb Explorer: Lost Civilization</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="loading">
+        <div class="loading-mark">TE</div>
+        <div class="loading-title">TOMB EXPLORER</div>
+        <div class="loading-subtitle">LOST CIVILIZATION</div>
+        <div class="loading-bar"><span></span></div>
+        <div class="loading-note">Загрузка экспедиции…</div>
+      </div>
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="brand"><span class="brand-mark">TE</span><span>TOMB EXPLORER <small>LOST CIVILIZATION</small></span></div>
+          <div class="objective"><span class="objective-label">ЗАДАНИЕ</span><strong id="objective">Найдите вход в древний храм</strong></div>
+        </div>
+        <div class="hud-bottom">
+          <div class="location"><span class="location-dot"></span><span>ЮЖНЫЕ ДЖУНГЛИ</span></div>
+          <div class="hint" id="hint">WASD — движение · Мышь — камера · Пробел — прыжок</div>
+        </div>
+        <div id="toast" class="toast"></div>
+        <div id="crosshair"></div>
+      </div>
+      <div id="start-screen">
+        <div class="start-panel">
+          <div class="eyebrow">НЕИЗВЕДАННАЯ ТЕРРИТОРИЯ · ЭКСПЕДИЦИЯ 01</div>
+          <h1>TOMB<br><em>EXPLORER</em></h1>
+          <p class="subtitle">LOST CIVILIZATION</p>
+          <p class="intro">Глубоко в джунглях скрывается храм, которого нет ни на одной карте. Найдите путь к его воротам и раскройте первую тайну затерянной цивилизации.</p>
+          <button id="start-button">НАЧАТЬ ЭКСПЕДИЦИЮ <span>→</span></button>
+          <div class="start-controls">W A S D <span>движение</span>　 SPACE <span>прыжок</span>　 E <span>осмотр</span></div>
+        </div>
+      </div>
+      <div id="pause" class="overlay hidden"><div class="pause-panel"><div class="eyebrow">ЭКСПЕДИЦИЯ ПРИОСТАНОВЛЕНА</div><h2>ПАУЗА</h2><p>Нажмите Esc, чтобы продолжить</p></div></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
