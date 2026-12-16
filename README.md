@@ -68,3 +68,7 @@ npm run preview
 - Загружена внешняя GLB-модель через Three.js GLTFLoader.
 - Сохранены управление, движение, прыжок, камера и интерактивность.
 - Исходный GLB не содержит skin/skeleton и animation clips: независимая анимация конечностей потребует риггированной версии модели.
+
+## Animated character models
+
+The project now uses `public/models/mannequin-woman.glb` as the playable character. It includes a 65-joint skin and 36 animation clips. The runtime uses Three.js `AnimationMixer` to switch between `Idle`, `Walk`, `Run`, and `Jump` based on player input. A second ready-to-animate model is included at `public/models/mannequin-man.glb` for a future character-selection option.

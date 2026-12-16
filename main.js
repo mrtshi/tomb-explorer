@@ -181,9 +181,26 @@ const player=new THREE.Group();
 scene.add(player);
 let characterModel=null;
 let characterReady=false;
+let characterMixer=null;
+let characterActions={};
+let activeCharacterAction=null;
+let characterMotion='Idle';
+let characterJumping=false;
+function playCharacterAction(name, fade=0.18){
+  const next=characterActions[name] || characterActions.Idle;
+  if(!next || next===activeCharacterAction)return;
+  next.reset();
+  next.enabled=true;
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.fadeIn(fade);
+  if(activeCharacterAction)activeCharacterAction.fadeOut(fade);
+  next.play();
+  activeCharacterAction=next;
+}
 const characterLoader=new GLTFLoader();
 characterLoader.load(
-  '/models/woman-base-character.glb',
+  '/models/mannequin-woman.glb',
   (gltf)=>{
     characterModel=gltf.scene;
     // Normalize the imported model to the game's approximately 2-unit character height.
@@ -206,11 +223,11 @@ characterLoader.load(
     });
     player.add(characterModel);
     characterReady=true;
-    console.info('Tomb Explorer character loaded:', '/models/woman-base-character.glb');
+    console.info('Tomb Explorer character loaded:', '/models/mannequin-woman.glb');
   },
   undefined,
   (error)=>{
-    console.error('Could not load woman-base-character.glb:', error);
+    console.error('Could not load mannequin-woman.glb:', error);
     // Visible fallback keeps the game playable if the model URL is unavailable.
     const fallback=new THREE.Mesh(
       new THREE.CapsuleGeometry(.3,.85,8,16),
@@ -230,7 +247,8 @@ relic.position.set(7,1.35,-9);relic.castShadow=true;scene.add(relic);
 const relicLight=new THREE.PointLight(0xe9b75c,1.8,8);relicLight.position.copy(relic.position);scene.add(relicLight);
 
 // Camera and input
-const keys={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
+const keys={};const justPressed={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
+let targetPlayerYaw=0; let characterBaseY=0;
 let cameraDistance=6.5;
 const raycaster=new THREE.Raycaster();
 const clock=new THREE.Clock();
@@ -250,46 +268,57 @@ function updateCamera(dt){
  camera.position.lerp(desired,1-Math.pow(.001,dt));
  camera.lookAt(target);
 }
-function onKey(e,down){keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+function onKey(e,down){if(down&&!keys[e.code])justPressed[e.code]=true;keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(down&&e.code==='Escape'&&started){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);if(paused)document.exitPointerLock?.();}}
 addEventListener('keydown',e=>onKey(e,true));addEventListener('keyup',e=>onKey(e,false));
 renderer.domElement.addEventListener('click',()=>{if(started&&!paused)renderer.domElement.requestPointerLock?.();});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!paused){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.25,.75);}});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!paused){yaw-=e.movementX*.0025;
+  // Natural vertical mouse look: move mouse up to look up, down to look down.
+  pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.62,.82);}});
 addEventListener('wheel',e=>{cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.006,3.5,10);},{passive:true});
 startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');hud.classList.remove('hidden');renderer.domElement.requestPointerLock?.();showToast('Экспедиция началась. Исследуйте руины и найдите древний артефакт.');});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 function updatePlayer(dt){
- const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- const move=new THREE.Vector3();
- if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
- const moving=move.lengthSq()>0;
- if(moving){move.normalize();const speed=keys.ShiftLeft?8:4.6;player.position.addScaledVector(move,speed*dt);player.rotation.y=Math.atan2(move.x,move.z);walking+=dt*(keys.ShiftLeft?12:8);}
- if(keys.Space&&onGround){velocityY=7.2;onGround=false;}
- velocityY-=19*dt;player.position.y+=velocityY*dt;
- if(player.position.y<=0){player.position.y=0;velocityY=0;onGround=true;}
- // Keep the playable area bounded and prevent entering solid temple walls
- player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
- player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
- if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
- if(player.position.z<-20&&Math.abs(player.position.x)<3.1)player.position.z=-20;
- if(characterModel){
-   // The supplied GLB is a static mesh (no animation clips), so add a restrained
-   // procedural movement response without changing the imported geometry.
-   characterModel.position.y=(moving?Math.abs(Math.sin(walking*2))*.045:Math.sin(clock.elapsedTime*1.5)*.012);
-   characterModel.rotation.z=moving?Math.sin(walking*2)*.018:0;
- }
- if(player.position.distanceTo(new THREE.Vector3(7,0,-9))<2.2&&!relicFound){
-   hint.textContent='Нажмите E, чтобы осмотреть артефакт';
-   if(keys.KeyE){relicFound=true;relic.visible=false;relicLight.visible=false;objective.textContent='Артефакт найден — путь к храму открыт';showToast('Вы нашли древний артефакт. Первая загадка раскрыта.');hint.textContent='WASD — движение · Мышь — камера · Пробел — прыжок';}
- } else if(!relicFound){hint.textContent='WASD — движение · Мышь — камера · Пробел — прыжок';}
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const move=new THREE.Vector3();
+  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+  const moving=move.lengthSq()>0;
+  const running=!!(keys.ShiftLeft||keys.ShiftRight);
+  if(moving){
+    move.normalize();
+    const speed=running?8:4.6;
+    player.position.addScaledVector(move,speed*dt);
+    targetPlayerYaw=Math.atan2(move.x,move.z);
+    walking+=dt*(running?13.5:8.5);
+  }
+  // Smoothly rotate the whole character toward the direction of travel.
+  const angleDelta=Math.atan2(Math.sin(targetPlayerYaw-player.rotation.y),Math.cos(targetPlayerYaw-player.rotation.y));
+  player.rotation.y+=angleDelta*(1-Math.exp(-12*dt));
+  // Jump only on a fresh key press, not continuously while Space is held.
+  if(justPressed.Space&&onGround){velocityY=7.2;onGround=false;characterJumping=true;if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}}
+  velocityY-=19*dt;player.position.y+=velocityY*dt;
+  if(player.position.y<=0){player.position.y=0;velocityY=0;onGround=true;}
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
+  if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
+  if(player.position.z<-20&&Math.abs(player.position.x)<3.1)player.position.z=-20;
+  if(characterReady){
+    characterMotion=moving?(running?'Run':'Walk'):'Idle';
+    if(!characterJumping)playCharacterAction(characterMotion);
+  }
+  if(player.position.distanceTo(new THREE.Vector3(7,0,-9))<2.2&&!relicFound){
+    hint.textContent='Нажмите E, чтобы осмотреть артефакт';
+    if(keys.KeyE){relicFound=true;relic.visible=false;relicLight.visible=false;objective.textContent='Артефакт найден — путь к храму открыт';showToast('Вы нашли древний артефакт. Первая загадка раскрыта.');hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
+  } else if(!relicFound){hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
+  for(const code in justPressed)delete justPressed[code];
 }
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  relic.rotation.y+=dt*.7;relic.position.y=1.35+Math.sin(clock.elapsedTime*2)*.12;
- if(started&&!paused){updatePlayer(dt);updateCamera(dt);}
+ if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
  renderer.render(scene,camera);
 }
