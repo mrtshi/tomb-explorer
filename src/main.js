@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -175,48 +176,84 @@ const water=new THREE.Mesh(new THREE.CircleGeometry(8,40),waterMat);water.rotati
 const fallMat=new THREE.MeshStandardMaterial({color:0xa7d5d0,transparent:true,opacity:.52,roughness:.2});
 const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
 
-// Playable explorer. Procedural stand-in silhouette; swap for a licensed rigged GLB in the asset pass.
-const player=new THREE.Group();scene.add(player);
-const bodyMat=mat(0x9b6847,.78), pantsMat=mat(0x343b35,.9), skinMat=mat(0xc88e6a,.8),
-hairMat=mat(0x241b17,.85), packMat=mat(0x58452e,.9), bootMat=mat(0x29251f,.95);
-function part(parent,geo,material,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-const torso=part(player,new THREE.CapsuleGeometry(.29,.58,8,16),bodyMat,0,1.28,0,1,1,.8);
-part(player,new THREE.SphereGeometry(.205,20,16),skinMat,0,2.02,0,1,1.12,.95);
-part(player,new THREE.SphereGeometry(.225,20,16),hairMat,0,2.13,-.035,1.08,.82,1.06);
-// Long tied-back hair silhouette
-// The character faces local +Z; the ponytail must trail behind her (-Z).
-const pony=part(player,new THREE.CapsuleGeometry(.075,.35,5,9),hairMat,0,1.92,-.20,.85,1,1);
-pony.rotation.x=.65;
-// Backpack sits behind the torso (-Z); shoulder straps wrap over the back.
-part(player,new THREE.BoxGeometry(.34,.48,.2),packMat,0,1.35,-.27);
-// Two narrow straps run down the back from the shoulders to the waist.
-for(const x of [-.18,.18]){
-  const strap=part(player,new THREE.BoxGeometry(.055,.62,.045),packMat,x,1.35,-.135);
-  strap.rotation.z=x*.5;
+// Playable explorer: load the supplied GLB character.
+const player=new THREE.Group();
+scene.add(player);
+let characterModel=null;
+let characterReady=false;
+let characterMixer=null;
+let characterActions={};
+let activeCharacterAction=null;
+let characterMotion='Idle';
+let characterJumping=false;
+function playCharacterAction(name, fade=0.18){
+  const next=characterActions[name] || characterActions.Idle;
+  if(!next || next===activeCharacterAction)return;
+  next.reset();
+  next.enabled=true;
+  next.setEffectiveTimeScale(1);
+  next.setEffectiveWeight(1);
+  next.fadeIn(fade);
+  if(activeCharacterAction)activeCharacterAction.fadeOut(fade);
+  next.play();
+  activeCharacterAction=next;
 }
-// Small top flap and side pockets make the pack read clearly from behind.
-part(player,new THREE.BoxGeometry(.28,.09,.22),woodMat,0,1.62,-.28);
-for(const x of [-.205,.205]){
-  part(player,new THREE.BoxGeometry(.075,.2,.16),packMat,x,1.31,-.27);
-}
-// Belt and small side pouches
-part(player,new THREE.CylinderGeometry(.29,.29,.09,16),woodMat,0,.91,0,1,.65,.82);
-for(const x of [-.36,.36])part(player,new THREE.BoxGeometry(.13,.19,.13),packMat,x,.98,0);
-const legs=[];
-for(const x of [-.16,.16]){
-  const thigh=part(player,new THREE.CapsuleGeometry(.125,.53,7,12),pantsMat,x,.48,0,1,1,1);
-  legs.push(thigh);
-  // Toes point forward (+Z in the character's local space).
-  part(player,new THREE.BoxGeometry(.23,.14,.39),bootMat,x,.105,.07);
-}
-const arms=[];
-for(const x of [-.39,.39]){
-  const arm=part(player,new THREE.CapsuleGeometry(.095,.43,7,12),bodyMat,x,1.43,0,1,1,1);
-  arms.push(arm);
-  part(player,new THREE.SphereGeometry(.105,12,10),skinMat,x,1.14,-.005);
-}
+const characterLoader=new GLTFLoader();
+characterLoader.load(
+  '/models/woman-base-character.glb',
+  (gltf)=>{
+    characterModel=gltf.scene;
+    // Normalize the imported model to the game's approximately 2-unit character height.
+    const bounds=new THREE.Box3().setFromObject(characterModel);
+    const size=bounds.getSize(new THREE.Vector3());
+    const center=bounds.getCenter(new THREE.Vector3());
+    const targetHeight=2.02;
+    const scale=targetHeight/Math.max(size.y,0.001);
+    characterModel.scale.setScalar(scale);
+    characterModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+    characterModel.traverse((node)=>{
+      if(node.isMesh){
+        node.castShadow=true;
+        node.receiveShadow=true;
+        if(node.material){
+          node.material.side=THREE.DoubleSide;
+          node.material.needsUpdate=true;
+        }
+      }
+    });
+    player.add(characterModel);
+    // Use animation clips when the supplied GLB contains them. This character file
+    // is currently a static mesh, so movement is handled by the player controller.
+    characterMixer=new THREE.AnimationMixer(characterModel);
+    for(const clip of gltf.animations){
+      characterActions[clip.name]=characterMixer.clipAction(clip);
+    }
+    characterMixer.addEventListener('finished',(event)=>{
+      if(event.action===characterActions.Jump){
+        characterJumping=false;
+        activeCharacterAction=null;
+        playCharacterAction(characterMotion);
+      }
+    });
+    characterReady=true;
+    playCharacterAction('Idle',0);
+    console.info('Tomb Explorer character loaded:', '/models/woman-base-character.glb', 'clips:', gltf.animations.map(c=>c.name));
+  },
+  undefined,
+  (error)=>{
+    console.error('Could not load woman-base-character.glb:', error);
+    // Visible fallback keeps the game playable if the model URL is unavailable.
+    const fallback=new THREE.Mesh(
+      new THREE.CapsuleGeometry(.3,.85,8,16),
+      new THREE.MeshStandardMaterial({color:0x9b6847,roughness:.85})
+    );
+    fallback.position.y=.9;
+    fallback.castShadow=true;
+    player.add(fallback);
+    showToast('Не удалось загрузить 3D-модель. Используется временный персонаж.');
+  }
+);
 player.position.set(0,0,9);
-
 // collectible relic on a plinth
 cylinder(7,.28,-9,.75,.85,.55,darkStone,8);
 const relic= new THREE.Mesh(new THREE.OctahedronGeometry(.65,0),new THREE.MeshStandardMaterial({color:0xd7ad55,metalness:.7,roughness:.22,emissive:0x4b2e08,emissiveIntensity:.35}));
@@ -224,7 +261,8 @@ relic.position.set(7,1.35,-9);relic.castShadow=true;scene.add(relic);
 const relicLight=new THREE.PointLight(0xe9b75c,1.8,8);relicLight.position.copy(relic.position);scene.add(relicLight);
 
 // Camera and input
-const keys={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
+const keys={};const justPressed={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
+let targetPlayerYaw=0; let characterBaseY=0;
 let cameraDistance=6.5;
 const raycaster=new THREE.Raycaster();
 const clock=new THREE.Clock();
@@ -244,45 +282,64 @@ function updateCamera(dt){
  camera.position.lerp(desired,1-Math.pow(.001,dt));
  camera.lookAt(target);
 }
-function onKey(e,down){keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+function onKey(e,down){if(down&&!keys[e.code])justPressed[e.code]=true;keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(down&&e.code==='Escape'&&started){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);if(paused)document.exitPointerLock?.();}}
 addEventListener('keydown',e=>onKey(e,true));addEventListener('keyup',e=>onKey(e,false));
-renderer.domElement.addEventListener('click',()=>{if(started&&!paused)renderer.domElement.requestPointerLock?.();});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!paused){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.25,.75);}});
+renderer.domElement.addEventListener('click',()=>{if(started&&!paused&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
+document.addEventListener('pointerlockchange',()=>{
+  if(started&&!paused) showToast(document.pointerLockElement===renderer.domElement?'Мышь управляет камерой. Esc — освободить курсор.':'Нажмите на игровое поле, чтобы включить управление камерой.');
+});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!paused){yaw-=e.movementX*.0025;
+  // Natural vertical mouse look: move mouse up to look up, down to look down.
+  pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.62,.82);}});
 addEventListener('wheel',e=>{cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.006,3.5,10);},{passive:true});
 startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');hud.classList.remove('hidden');renderer.domElement.requestPointerLock?.();showToast('Экспедиция началась. Исследуйте руины и найдите древний артефакт.');});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 function updatePlayer(dt){
- const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- const move=new THREE.Vector3();
- if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
- const moving=move.lengthSq()>0;
- if(moving){move.normalize();const speed=keys.ShiftLeft?8:4.6;player.position.addScaledVector(move,speed*dt);player.rotation.y=Math.atan2(move.x,move.z);walking+=dt*(keys.ShiftLeft?12:8);}
- if(keys.Space&&onGround){velocityY=7.2;onGround=false;}
- velocityY-=19*dt;player.position.y+=velocityY*dt;
- if(player.position.y<=0){player.position.y=0;velocityY=0;onGround=true;}
- // Keep the playable area bounded and prevent entering solid temple walls
- player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
- player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
- if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
- if(player.position.z<-20&&Math.abs(player.position.x)<3.1)player.position.z=-20;
- legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(walking+(i*Math.PI))*.55:0;});
- arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(walking+(i*Math.PI)+Math.PI)*.42:0;});
- torso.rotation.z=moving?Math.sin(walking*2)*.025:0;
- if(player.position.distanceTo(new THREE.Vector3(7,0,-9))<2.2&&!relicFound){
-   hint.textContent='Нажмите E, чтобы осмотреть артефакт';
-   if(keys.KeyE){relicFound=true;relic.visible=false;relicLight.visible=false;objective.textContent='Артефакт найден — путь к храму открыт';showToast('Вы нашли древний артефакт. Первая загадка раскрыта.');hint.textContent='WASD — движение · Мышь — камера · Пробел — прыжок';}
- } else if(!relicFound){hint.textContent='WASD — движение · Мышь — камера · Пробел — прыжок';}
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const move=new THREE.Vector3();
+  if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+  const moving=move.lengthSq()>0;
+  const running=!!(keys.ShiftLeft||keys.ShiftRight);
+  if(moving){
+    move.normalize();
+    const speed=running?8:4.6;
+    player.position.addScaledVector(move,speed*dt);
+    targetPlayerYaw=Math.atan2(move.x,move.z);
+    walking+=dt*(running?13.5:8.5);
+  }
+  // Smoothly rotate the whole character toward the direction of travel.
+  const angleDelta=Math.atan2(Math.sin(targetPlayerYaw-player.rotation.y),Math.cos(targetPlayerYaw-player.rotation.y));
+  player.rotation.y+=angleDelta*(1-Math.exp(-12*dt));
+  // Jump only on a fresh key press, not continuously while Space is held.
+  if(justPressed.Space&&onGround){velocityY=7.2;onGround=false;characterJumping=true;if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}}
+  velocityY-=19*dt;player.position.y+=velocityY*dt;
+  if(player.position.y<=0){player.position.y=0;velocityY=0;onGround=true;}
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
+  if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
+  if(player.position.z<-20&&Math.abs(player.position.x)<3.1)player.position.z=-20;
+  if(characterReady){
+    characterMotion=moving?(running?'Run':'Walk'):'Idle';
+    if(!characterJumping)playCharacterAction(characterMotion);
+  }
+  if(player.position.distanceTo(new THREE.Vector3(7,0,-9))<2.2&&!relicFound){
+    hint.textContent='Нажмите E, чтобы осмотреть артефакт';
+    if(keys.KeyE){relicFound=true;relic.visible=false;relicLight.visible=false;objective.textContent='Артефакт найден — путь к храму открыт';showToast('Вы нашли древний артефакт. Первая загадка раскрыта.');hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
+  } else if(!relicFound){hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
+  for(const code in justPressed)delete justPressed[code];
 }
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  relic.rotation.y+=dt*.7;relic.position.y=1.35+Math.sin(clock.elapsedTime*2)*.12;
- if(started&&!paused){updatePlayer(dt);updateCamera(dt);}
+ if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
  renderer.render(scene,camera);
 }
 updateCamera(0.016);animate();
-setTimeout(()=>{loading.style.opacity='0';setTimeout(()=>loading.remove(),850);},900);
+const hideLoading=()=>{loading.style.opacity='0';setTimeout(()=>loading.remove(),850);};
+setTimeout(hideLoading,1800);
+if(characterReady)hideLoading();
