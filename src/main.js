@@ -200,7 +200,8 @@ const legs=[];
 for(const x of [-.16,.16]){
   const thigh=part(player,new THREE.CapsuleGeometry(.125,.53,7,12),pantsMat,x,.48,0,1,1,1);
   legs.push(thigh);
-  part(player,new THREE.BoxGeometry(.23,.14,.39),bootMat,x,.105,-.07);
+  // Toes point forward (+Z in the character's local space).
+  part(player,new THREE.BoxGeometry(.23,.14,.39),bootMat,x,.105,.07);
 }
 const arms=[];
 for(const x of [-.39,.39]){
