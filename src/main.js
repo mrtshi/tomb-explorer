@@ -184,8 +184,9 @@ const torso=part(player,new THREE.CapsuleGeometry(.29,.58,8,16),bodyMat,0,1.28,0
 part(player,new THREE.SphereGeometry(.205,20,16),skinMat,0,2.02,0,1,1.12,.95);
 part(player,new THREE.SphereGeometry(.225,20,16),hairMat,0,2.13,-.035,1.08,.82,1.06);
 // Long tied-back hair silhouette
-const pony=part(player,new THREE.CapsuleGeometry(.075,.35,5,9),hairMat,0,1.92,.22,.85,1,1);
-pony.rotation.x=-.65;
+// The character faces local +Z; the ponytail must trail behind her (-Z).
+const pony=part(player,new THREE.CapsuleGeometry(.075,.35,5,9),hairMat,0,1.92,-.20,.85,1,1);
+pony.rotation.x=.65;
 // Backpack with straps
 part(player,new THREE.BoxGeometry(.34,.48,.2),packMat,0,1.35,.27);
 for(const x of [-.18,.18]){
