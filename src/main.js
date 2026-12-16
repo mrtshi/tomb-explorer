@@ -187,11 +187,17 @@ part(player,new THREE.SphereGeometry(.225,20,16),hairMat,0,2.13,-.035,1.08,.82,1
 // The character faces local +Z; the ponytail must trail behind her (-Z).
 const pony=part(player,new THREE.CapsuleGeometry(.075,.35,5,9),hairMat,0,1.92,-.20,.85,1,1);
 pony.rotation.x=.65;
-// Backpack with straps
-part(player,new THREE.BoxGeometry(.34,.48,.2),packMat,0,1.35,.27);
+// Backpack sits behind the torso (-Z); shoulder straps wrap over the back.
+part(player,new THREE.BoxGeometry(.34,.48,.2),packMat,0,1.35,-.27);
+// Two narrow straps run down the back from the shoulders to the waist.
 for(const x of [-.18,.18]){
-  const strap=part(player,new THREE.BoxGeometry(.055,.62,.045),packMat,x,1.35,-.04);
+  const strap=part(player,new THREE.BoxGeometry(.055,.62,.045),packMat,x,1.35,-.135);
   strap.rotation.z=x*.5;
+}
+// Small top flap and side pockets make the pack read clearly from behind.
+part(player,new THREE.BoxGeometry(.28,.09,.22),woodMat,0,1.62,-.28);
+for(const x of [-.205,.205]){
+  part(player,new THREE.BoxGeometry(.075,.2,.16),packMat,x,1.31,-.27);
 }
 // Belt and small side pouches
 part(player,new THREE.CylinderGeometry(.29,.29,.09,16),woodMat,0,.91,0,1,.65,.82);
