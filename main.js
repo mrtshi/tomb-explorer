@@ -222,8 +222,23 @@ characterLoader.load(
       }
     });
     player.add(characterModel);
+    // The GLB contains a real 65-joint skin and 36 animation clips.
+    // Create the mixer and actions here (the previous build never did this,
+    // so the model stayed frozen even though the clips were present in the file).
+    characterMixer=new THREE.AnimationMixer(characterModel);
+    for(const clip of gltf.animations){
+      characterActions[clip.name]=characterMixer.clipAction(clip);
+    }
+    characterMixer.addEventListener('finished',(event)=>{
+      if(event.action===characterActions.Jump){
+        characterJumping=false;
+        activeCharacterAction=null;
+        playCharacterAction(characterMotion);
+      }
+    });
     characterReady=true;
-    console.info('Tomb Explorer character loaded:', '/models/mannequin-woman.glb');
+    playCharacterAction('Idle',0);
+    console.info('Tomb Explorer character loaded:', '/models/mannequin-woman.glb', 'clips:', gltf.animations.map(c=>c.name));
   },
   undefined,
   (error)=>{
@@ -271,7 +286,10 @@ function updateCamera(dt){
 function onKey(e,down){if(down&&!keys[e.code])justPressed[e.code]=true;keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(down&&e.code==='Escape'&&started){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);if(paused)document.exitPointerLock?.();}}
 addEventListener('keydown',e=>onKey(e,true));addEventListener('keyup',e=>onKey(e,false));
-renderer.domElement.addEventListener('click',()=>{if(started&&!paused)renderer.domElement.requestPointerLock?.();});
+renderer.domElement.addEventListener('click',()=>{if(started&&!paused&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
+document.addEventListener('pointerlockchange',()=>{
+  if(started&&!paused) showToast(document.pointerLockElement===renderer.domElement?'Мышь управляет камерой. Esc — освободить курсор.':'Нажмите на игровое поле, чтобы включить управление камерой.');
+});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!paused){yaw-=e.movementX*.0025;
   // Natural vertical mouse look: move mouse up to look up, down to look down.
   pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.62,.82);}});

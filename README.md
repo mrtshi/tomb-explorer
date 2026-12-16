@@ -69,6 +69,13 @@ npm run preview
 - Сохранены управление, движение, прыжок, камера и интерактивность.
 - Исходный GLB не содержит skin/skeleton и animation clips: независимая анимация конечностей потребует риггированной версии модели.
 
+## Версия v0.7.1 — исправление анимаций и камеры
+
+- Создаётся `THREE.AnimationMixer` для загруженной GLB-модели.
+- Все 36 клипов регистрируются в `characterActions`; используются `Idle`, `Walk`, `Run`, `Jump`.
+- После завершения клипа прыжка управление анимацией возвращается к состоянию движения.
+- Добавлена подсказка при включении/выключении Pointer Lock; клик по игровому окну повторно захватывает мышь.
+
 ## Animated character models
 
 The project now uses `public/models/mannequin-woman.glb` as the playable character. It includes a 65-joint skin and 36 animation clips. The runtime uses Three.js `AnimationMixer` to switch between `Idle`, `Walk`, `Run`, and `Jump` based on player input. A second ready-to-animate model is included at `public/models/mannequin-man.glb` for a future character-selection option.
