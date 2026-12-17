@@ -220,6 +220,42 @@ characterLoader.load(
     const scale=targetHeight/Math.max(size.y,0.001);
     characterModel.scale.setScalar(scale);
     characterModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+
+    // Lightweight explorer backpack, attached to the character root so it follows
+    // every turn and movement without adding another animated rig or heavy asset.
+    const packGroup=new THREE.Group();
+    const packFabric=new THREE.MeshStandardMaterial({color:0x354638,roughness:.94});
+    const packTrim=new THREE.MeshStandardMaterial({color:0x252d25,roughness:1});
+    const packCanvas=new THREE.MeshStandardMaterial({color:0x697052,roughness:1});
+    const packMain=new THREE.Mesh(new THREE.BoxGeometry(.34,.43,.17),packFabric);
+    packMain.castShadow=false;
+    packGroup.add(packMain);
+    const packFlap=new THREE.Mesh(new THREE.BoxGeometry(.36,.10,.185),packCanvas);
+    packFlap.position.set(0,.19,.005);
+    packFlap.castShadow=false;
+    packGroup.add(packFlap);
+    const packFrontPocket=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.035),packCanvas);
+    packFrontPocket.position.set(0,-.075,-.103);
+    packFrontPocket.castShadow=false;
+    packGroup.add(packFrontPocket);
+    for(const side of [-1,1]){
+      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.075,.19,.13),packTrim);
+      pocket.position.set(side*.205,-.055,0);
+      pocket.castShadow=false;
+      packGroup.add(pocket);
+      const strap=new THREE.Mesh(new THREE.BoxGeometry(.045,.34,.035),packTrim);
+      strap.position.set(side*.115,-.005,-.095);
+      strap.rotation.z=side*.12;
+      strap.castShadow=false;
+      packGroup.add(strap);
+    }
+    const buckle=new THREE.Mesh(new THREE.BoxGeometry(.065,.025,.018),packTrim);
+    buckle.position.set(0,.095,-.126);
+    packGroup.add(buckle);
+    // The model faces local -Z, so +Z is its back.
+    packGroup.position.set(0,1.13,.145);
+    characterModel.add(packGroup);
+
     characterModel.traverse((node)=>{
       if(node.isMesh){
         node.castShadow=true;
