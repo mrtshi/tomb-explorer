@@ -18,7 +18,7 @@ scene.fog = new THREE.FogExp2(0x8fa99b, 0.008);
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 220);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -30,7 +30,7 @@ app.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,2.0));
 const sun = new THREE.DirectionalLight(0xffe1b0,3.0);
 sun.position.set(-25,42,22); sun.castShadow=true;
-sun.shadow.mapSize.set(3072,3072);
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.bias=-0.00018;
 sun.shadow.normalBias=0.025;
 sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
@@ -64,8 +64,8 @@ leafLight=mat(0x376344,.9), woodMat=mat(0x765333,.95,barkTex);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 function box(x,y,z,sx,sy,sz,material,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
-function cylinder(x,y,z,r1,r2,h,material,segments=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
-function sphere(x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;scene.add(m);return m;}
+function cylinder(x,y,z,r1,r2,h,material,segments=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=true;scene.add(m);return m;}
+function sphere(x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=false;scene.add(m);return m;}
 
 // Uneven jungle floor
 const floorGeo=new THREE.PlaneGeometry(100,100,80,80);
@@ -84,7 +84,7 @@ for(let i=0;i<100;i++){
 
 // Fern-like ground cover and scattered tropical plants.
 const fernMat=mat(0x315b38,.95), fernTipMat=mat(0x527747,.9);
-for(let i=0;i<190;i++){
+for(let i=0;i<110;i++){
   const x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;
   if(Math.abs(x)<11&&z<18&&z>-30)continue;
   const group=new THREE.Group();group.position.set(x,0,z);
@@ -140,7 +140,7 @@ function tree(x,z,s=1){
     branch.rotation.z=Math.cos(a)*.62;branch.rotation.x=Math.sin(a)*.62;
   }
   // Overlapping, high-resolution foliage clusters
-  for(let i=0;i<12;i++){
+  for(let i=0;i<9;i++){
     const a=i*2.399, r=(.4+Math.random()*2.0)*s;
     const crown=sphere(x+Math.cos(a)*r,6.8*s+Math.random()*1.4*s,z+Math.sin(a)*r,
       1.35*s, .78*s, 1.25*s, Math.random()>.38?leafMat:leafLight);
@@ -153,7 +153,7 @@ function tree(x,z,s=1){
     vine.rotation.z=(Math.random()-.5)*.12;
   }
 }
-for(let i=0;i<42;i++){
+for(let i=0;i<30;i++){
   let x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;
   if(Math.abs(x)<13&&z<5&&z>-32)continue;
   tree(x,z,.7+Math.random()*.8);
@@ -278,14 +278,7 @@ function updateCamera(dt){
  const target=new THREE.Vector3(player.position.x,player.position.y+1.55,player.position.z);
  const offset=new THREE.Vector3(Math.sin(yaw)*cameraDistance*Math.cos(pitch),1.5+Math.sin(pitch)*cameraDistance,Math.cos(yaw)*cameraDistance*Math.cos(pitch));
  const desired=target.clone().add(offset);
- // Prevent the camera from passing through nearby temple walls and trees.
- const direction=desired.clone().sub(target).normalize();
- raycaster.set(target,direction);raycaster.far=offset.length();
- const blockers=raycaster.intersectObjects(scene.children,true).filter(hit=>{
-   let node=hit.object;while(node){if(node===player)return false;node=node.parent;}
-   return hit.object!==floor && hit.object!==water && hit.object!==waterfall;
- });
- if(blockers.length)desired.copy(target).addScaledVector(direction,Math.max(1.25,blockers[0].distance-.35));
+ // Skip expensive scene-wide raycasts; camera follows smoothly without testing every jungle mesh.
  camera.position.lerp(desired,1-Math.pow(.001,dt));
  camera.lookAt(target);
 }
