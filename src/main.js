@@ -235,7 +235,7 @@ characterLoader.load(
     packFlap.castShadow=false;
     packGroup.add(packFlap);
     const packFrontPocket=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.035),packCanvas);
-    packFrontPocket.position.set(0,-.075,-.103);
+    packFrontPocket.position.set(0,-.075,.103);
     packFrontPocket.castShadow=false;
     packGroup.add(packFrontPocket);
     for(const side of [-1,1]){
@@ -244,16 +244,16 @@ characterLoader.load(
       pocket.castShadow=false;
       packGroup.add(pocket);
       const strap=new THREE.Mesh(new THREE.BoxGeometry(.045,.34,.035),packTrim);
-      strap.position.set(side*.115,-.005,-.095);
+      strap.position.set(side*.115,-.005,.095);
       strap.rotation.z=side*.12;
       strap.castShadow=false;
       packGroup.add(strap);
     }
     const buckle=new THREE.Mesh(new THREE.BoxGeometry(.065,.025,.018),packTrim);
-    buckle.position.set(0,.095,-.126);
+    buckle.position.set(0,.095,.126);
     packGroup.add(buckle);
-    // The model faces local -Z, so +Z is its back.
-    packGroup.position.set(0,1.13,.145);
+    // The model's front faces local +Z, so the backpack sits behind it on -Z.
+    packGroup.position.set(0,1.13,-.145);
     characterModel.add(packGroup);
 
     characterModel.traverse((node)=>{
