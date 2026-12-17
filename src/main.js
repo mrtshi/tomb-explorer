@@ -188,6 +188,69 @@ let characterMotion='Idle';
 let characterJumping=false;
 let characterBaseY=0;
 let landingPulse=0;
+let rigPoseBones={};
+function captureRigPoseBones(root){
+  const all=[];
+  root.traverse(o=>{if(o.isBone)all.push(o);});
+  const pick=(test)=>all.find(b=>test(b.name.toLowerCase().replace(/[^a-z0-9]/g,'')));
+  const selected={
+    spine:pick(n=>n.includes('spine2'))||pick(n=>n.includes('spine1'))||pick(n=>n.includes('spine')),
+    chest:pick(n=>n.includes('chest')),
+    neck:pick(n=>n.includes('neck')),
+    head:pick(n=>n.includes('head')),
+    leftArm:pick(n=>n.includes('leftarm')&&!n.includes('forearm')),
+    rightArm:pick(n=>n.includes('rightarm')&&!n.includes('forearm')),
+    leftForeArm:pick(n=>n.includes('leftforearm')),
+    rightForeArm:pick(n=>n.includes('rightforearm')),
+    leftUpLeg:pick(n=>n.includes('leftupleg')),
+    rightUpLeg:pick(n=>n.includes('rightupleg')),
+    leftLeg:pick(n=>n.includes('leftleg')&&!n.includes('upleg')),
+    rightLeg:pick(n=>n.includes('rightleg')&&!n.includes('upleg'))
+  };
+  rigPoseBones={};
+  for(const [key,bone] of Object.entries(selected)){
+    if(bone)rigPoseBones[key]={bone,rest:bone.rotation.clone()};
+  }
+  console.info('Tomb Explorer procedural pose bones:',Object.keys(rigPoseBones));
+}
+function applyProceduralCharacterPose(time){
+  if(!characterModel)return;
+  const idle=characterReady&&!characterJumping&&characterMotion==='Idle';
+  const jumping=characterJumping;
+  if(!idle&&!jumping)return;
+  const add=(key,x=0,y=0,z=0)=>{
+    const entry=rigPoseBones[key];if(!entry)return;
+    entry.bone.rotation.set(entry.rest.x+x,entry.rest.y+y,entry.rest.z+z);
+  };
+  for(const entry of Object.values(rigPoseBones)){
+    entry.bone.rotation.copy(entry.rest);
+  }
+  if(idle){
+    const breath=Math.sin(time*2.0);
+    const sway=Math.sin(time*1.1);
+    add('spine',.012*breath,0,.008*sway);
+    add('chest',.018*breath,0,.006*sway);
+    add('neck',.008*Math.sin(time*1.3),0,0);
+    add('head',.006*Math.sin(time*1.2+.5),0,.008*sway);
+    add('leftArm',0,0,-.018+.012*breath);
+    add('rightArm',0,0,.018-.012*breath);
+    add('leftForeArm',.012*breath,0,0);
+    add('rightForeArm',-.012*breath,0,0);
+  } else if(jumping){
+    // Compact airborne pose: arms lift, elbows flex, knees tuck.
+    add('spine',-.16,0,0);
+    add('chest',-.10,0,0);
+    add('leftArm',0,0,-.78);
+    add('rightArm',0,0,.78);
+    add('leftForeArm',-.35,0,0);
+    add('rightForeArm',-.35,0,0);
+    add('leftUpLeg',-.38,0,0);
+    add('rightUpLeg',-.38,0,0);
+    add('leftLeg',.58,0,0);
+    add('rightLeg',.58,0,0);
+    add('head',.06,0,0);
+  }
+}
 function playCharacterAction(name, fade=0.18){
   const next=characterActions[name];
   if(next===activeCharacterAction)return;
@@ -285,6 +348,7 @@ characterLoader.load(
     packGroup.position.set(0,1.13,-.145);
     characterModel.add(packGroup);
 
+    captureRigPoseBones(characterModel);
     characterModel.traverse((node)=>{
       if(node.isMesh){
         node.castShadow=true;
@@ -410,6 +474,7 @@ function animate(){
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
  if(characterModel){
+   applyProceduralCharacterPose(clock.elapsedTime);
    const idleBreath=started&&!paused&&onGround&&!characterJumping&&characterMotion==='Idle';
    characterModel.position.y=characterBaseY+(idleBreath?Math.sin(clock.elapsedTime*2.1)*.006:0);
    const targetLean=characterJumping?-.07:0;
