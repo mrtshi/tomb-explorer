@@ -188,22 +188,16 @@ let characterMotion='Idle';
 let characterJumping=false;
 let characterBaseY=0;
 let landingPulse=0;
-function playCharacterAction(name, fade=0.18){
+function playCharacterAction(name, fade=0.18, loop=THREE.LoopRepeat, timeScale=1){
   const next=characterActions[name];
-  if(next===activeCharacterAction)return;
-  if(activeCharacterAction){
-    activeCharacterAction.fadeOut(fade);
-    activeCharacterAction=null;
-  }
-  // The supplied rig has Walk and Run clips, but no dedicated Idle or Jump clip.
-  // In those states the character holds its neutral pose while the player controller
-  // handles vertical movement and landing.
   if(!next)return;
+  if(next===activeCharacterAction && next.isRunning())return;
+  if(activeCharacterAction && activeCharacterAction!==next)activeCharacterAction.fadeOut(fade);
   next.reset();
   next.enabled=true;
-  next.setLoop(THREE.LoopRepeat,Infinity);
-  next.clampWhenFinished=false;
-  next.setEffectiveTimeScale(1);
+  next.setLoop(loop,loop===THREE.LoopOnce?1:Infinity);
+  next.clampWhenFinished=loop===THREE.LoopOnce;
+  next.setEffectiveTimeScale(timeScale);
   next.setEffectiveWeight(1);
   next.fadeIn(fade);
   next.play();
@@ -296,19 +290,25 @@ characterLoader.load(
       }
     });
     player.add(characterModel);
-    // Play available rigged clips only. Idle and Jump will be supplied as proper retargeted clips.
+    // Map imported clips; SupaVoxel may include duplicate copies, so keep the first of each.
     characterMixer=new THREE.AnimationMixer(characterModel);
     for(const clip of gltf.animations){
       const action=characterMixer.clipAction(clip);
-      const key=clip.name.toLowerCase();
-      if(key.includes('walk'))characterActions.Walk=action;
-      else if(key.includes('run'))characterActions.Run=action;
-      else if(key.includes('idle'))characterActions.Idle=action;
-      else if(key.includes('jump'))characterActions.Jump=action;
+      const key=clip.name.toLowerCase().trim();
+      if(key.includes('walk')&&!characterActions.Walk)characterActions.Walk=action;
+      else if(key.includes('run')&&!characterActions.Run)characterActions.Run=action;
+      else if(key.includes('idle')&&!characterActions.Idle)characterActions.Idle=action;
+      else if(key.includes('jump start')&&!characterActions.JumpStart)characterActions.JumpStart=action;
+      else if((key.includes('jump air')||key.includes('jump_air'))&&!characterActions.JumpAir)characterActions.JumpAir=action;
     }
+    characterMixer.addEventListener('finished',(event)=>{
+      if(event.action===characterActions.JumpStart&&characterJumping&&characterActions.JumpAir){
+        playCharacterAction('JumpAir',0.10,THREE.LoopRepeat,1.25);
+      }
+    });
     characterReady=true;
-    playCharacterAction('Idle',0);
-    console.info('Tomb Explorer character loaded:', '/models/woman-base-character-rigged.glb', 'clips:', gltf.animations.map(c=>c.name));
+    playCharacterAction(characterActions.Idle?'Idle':(characterActions.Walk?'Walk':'Run'),0);
+    console.info('Tomb Explorer character loaded:', '/models/woman-base-character-rigged.glb', 'mapped clips:',Object.keys(characterActions),'source clips:',gltf.animations.map(c=>c.name));
   },
   undefined,
   (error)=>{
@@ -380,8 +380,9 @@ function updatePlayer(dt){
   // Jump only on a fresh key press, not continuously while Space is held.
   if(justPressed.Space&&onGround){
      velocityY=7.2;onGround=false;characterJumping=true;
-     if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}
-     else playCharacterAction('Idle',0.08); // Stop the walk/run cycle while airborne.
+     if(characterActions.JumpStart)playCharacterAction('JumpStart',0.08,THREE.LoopOnce,4.0);
+     else if(characterActions.JumpAir)playCharacterAction('JumpAir',0.08,THREE.LoopRepeat,1.25);
+     else playCharacterAction('Idle',0.08);
    }
   velocityY-=19*dt;player.position.y+=velocityY*dt;
   if(player.position.y<=0){
@@ -409,7 +410,7 @@ function animate(){
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
  if(characterModel){
-   applyProceduralCharacterPose(clock.elapsedTime);
+
    const idleBreath=started&&!paused&&onGround&&!characterJumping&&characterMotion==='Idle';
    characterModel.position.y=characterBaseY+(idleBreath?Math.sin(clock.elapsedTime*2.1)*.006:0);
    const targetLean=characterJumping?-.07:0;
