@@ -186,6 +186,8 @@ let characterActions={};
 let activeCharacterAction=null;
 let characterMotion='Idle';
 let characterJumping=false;
+let characterBaseY=0;
+let landingPulse=0;
 function playCharacterAction(name, fade=0.18){
   const next=characterActions[name];
   if(next===activeCharacterAction)return;
@@ -219,7 +221,9 @@ characterLoader.load(
     const targetHeight=2.02;
     const scale=targetHeight/Math.max(size.y,0.001);
     characterModel.scale.setScalar(scale);
+    characterModel.userData.baseScale=characterModel.scale.clone();
     characterModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+    characterBaseY=characterModel.position.y;
 
     // Compact explorer backpack with rounded canvas body and visible rear straps.
     const packGroup=new THREE.Group();
@@ -330,7 +334,7 @@ const relicLight=new THREE.PointLight(0xe9b75c,1.8,8);relicLight.position.copy(r
 
 // Camera and input
 const keys={};const justPressed={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
-let targetPlayerYaw=0; let characterBaseY=0;
+let targetPlayerYaw=0;
 let cameraDistance=6.5;
 const raycaster=new THREE.Raycaster();
 const clock=new THREE.Clock();
@@ -375,11 +379,15 @@ function updatePlayer(dt){
   const angleDelta=Math.atan2(Math.sin(targetPlayerYaw-player.rotation.y),Math.cos(targetPlayerYaw-player.rotation.y));
   player.rotation.y+=angleDelta*(1-Math.exp(-12*dt));
   // Jump only on a fresh key press, not continuously while Space is held.
-  if(justPressed.Space&&onGround){velocityY=7.2;onGround=false;characterJumping=true;if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}}
+  if(justPressed.Space&&onGround){
+     velocityY=7.2;onGround=false;characterJumping=true;
+     if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}
+     else playCharacterAction('Idle',0.08); // Stop the walk/run cycle while airborne.
+   }
   velocityY-=19*dt;player.position.y+=velocityY*dt;
   if(player.position.y<=0){
     player.position.y=0;velocityY=0;onGround=true;
-    if(characterJumping){characterJumping=false;playCharacterAction(characterMotion,0.12);}
+    if(characterJumping){characterJumping=false;landingPulse=1;playCharacterAction(characterMotion,0.12);}
   }
   player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
@@ -401,6 +409,15 @@ function animate(){
  relic.rotation.y+=dt*.7;relic.position.y=1.35+Math.sin(clock.elapsedTime*2)*.12;
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
+ if(characterModel){
+   const idleBreath=started&&!paused&&onGround&&!characterJumping&&characterMotion==='Idle';
+   characterModel.position.y=characterBaseY+(idleBreath?Math.sin(clock.elapsedTime*2.1)*.006:0);
+   const targetLean=characterJumping?-.07:0;
+   characterModel.rotation.x+=(targetLean-characterModel.rotation.x)*(1-Math.exp(-9*dt));
+   landingPulse=Math.max(0,landingPulse-dt*4.5);
+   const base=characterModel.userData.baseScale;
+   if(base){const squash=1-landingPulse*.035;characterModel.scale.set(base.x*(1+landingPulse*.012),base.y*squash,base.z*(1+landingPulse*.012));}
+ }
  renderer.render(scene,camera);
 }
 updateCamera(0.016);animate();
