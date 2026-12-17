@@ -187,20 +187,29 @@ let activeCharacterAction=null;
 let characterMotion='Idle';
 let characterJumping=false;
 function playCharacterAction(name, fade=0.18){
-  const next=characterActions[name] || characterActions.Idle;
-  if(!next || next===activeCharacterAction)return;
+  const next=characterActions[name];
+  if(next===activeCharacterAction)return;
+  if(activeCharacterAction){
+    activeCharacterAction.fadeOut(fade);
+    activeCharacterAction=null;
+  }
+  // The supplied rig has Walk and Run clips, but no dedicated Idle or Jump clip.
+  // In those states the character holds its neutral pose while the player controller
+  // handles vertical movement and landing.
+  if(!next)return;
   next.reset();
   next.enabled=true;
+  next.setLoop(THREE.LoopRepeat,Infinity);
+  next.clampWhenFinished=false;
   next.setEffectiveTimeScale(1);
   next.setEffectiveWeight(1);
   next.fadeIn(fade);
-  if(activeCharacterAction)activeCharacterAction.fadeOut(fade);
   next.play();
   activeCharacterAction=next;
 }
 const characterLoader=new GLTFLoader();
 characterLoader.load(
-  '/models/woman-base-character.glb',
+  '/models/woman-base-character-rigged.glb',
   (gltf)=>{
     characterModel=gltf.scene;
     // Normalize the imported model to the game's approximately 2-unit character height.
@@ -226,18 +235,16 @@ characterLoader.load(
     // is currently a static mesh, so movement is handled by the player controller.
     characterMixer=new THREE.AnimationMixer(characterModel);
     for(const clip of gltf.animations){
-      characterActions[clip.name]=characterMixer.clipAction(clip);
+      const action=characterMixer.clipAction(clip);
+      const key=clip.name.toLowerCase();
+      if(key.includes('walk'))characterActions.Walk=action;
+      else if(key.includes('run'))characterActions.Run=action;
+      else if(key.includes('idle'))characterActions.Idle=action;
+      else if(key.includes('jump'))characterActions.Jump=action;
     }
-    characterMixer.addEventListener('finished',(event)=>{
-      if(event.action===characterActions.Jump){
-        characterJumping=false;
-        activeCharacterAction=null;
-        playCharacterAction(characterMotion);
-      }
-    });
     characterReady=true;
     playCharacterAction('Idle',0);
-    console.info('Tomb Explorer character loaded:', '/models/woman-base-character.glb', 'clips:', gltf.animations.map(c=>c.name));
+    console.info('Tomb Explorer character loaded:', '/models/woman-base-character-rigged.glb', 'clips:', gltf.animations.map(c=>c.name));
   },
   undefined,
   (error)=>{
@@ -316,7 +323,10 @@ function updatePlayer(dt){
   // Jump only on a fresh key press, not continuously while Space is held.
   if(justPressed.Space&&onGround){velocityY=7.2;onGround=false;characterJumping=true;if(characterActions.Jump){const jump=characterActions.Jump;jump.reset();jump.setLoop(THREE.LoopOnce,1);jump.clampWhenFinished=true;playCharacterAction('Jump',0.08);}}
   velocityY-=19*dt;player.position.y+=velocityY*dt;
-  if(player.position.y<=0){player.position.y=0;velocityY=0;onGround=true;}
+  if(player.position.y<=0){
+    player.position.y=0;velocityY=0;onGround=true;
+    if(characterJumping){characterJumping=false;playCharacterAction(characterMotion,0.12);}
+  }
   player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
   if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
