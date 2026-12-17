@@ -224,58 +224,47 @@ function applyProceduralCharacterPose(time){
   const idle=characterReady&&!characterJumping&&characterMotion==='Idle';
   const jumping=characterJumping;
   if(!idle&&!jumping)return;
-  characterModel.updateWorldMatrix(true,true);
-  const modelWorldQ=characterModel.getWorldQuaternion(new THREE.Quaternion());
-  const modelWorldInv=modelWorldQ.clone().invert();
-  const set=(key,axis,angle)=>{
+  const set=(key,x=0,y=0,z=0)=>{
     const entry=rigPoseBones[key];if(!entry)return;
-    const parent=entry.bone.parent;
-    if(!parent)return;
-    parent.updateWorldMatrix(true,false);
-    const parentWorldQ=parent.getWorldQuaternion(new THREE.Quaternion());
-    const parentInv=parentWorldQ.clone().invert();
-    const axisLocal=new THREE.Vector3(axis[0],axis[1],axis[2]).normalize();
-    const deltaModel=new THREE.Quaternion().setFromAxisAngle(axisLocal,angle);
-    const deltaWorld=modelWorldQ.clone().multiply(deltaModel).multiply(modelWorldInv);
-    const deltaParent=parentInv.multiply(deltaWorld).multiply(parentWorldQ);
-    entry.bone.quaternion.copy(deltaParent).multiply(entry.rest);
+    const offset=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));
+    entry.bone.quaternion.copy(entry.rest).multiply(offset);
   };
   for(const entry of Object.values(rigPoseBones))entry.bone.quaternion.copy(entry.rest);
   if(idle){
     const breath=Math.sin(time*2.0);
     const sway=Math.sin(time*1.1);
-    set('spine',[0,0,1],.018*breath);
-    set('chest',[0,0,1],.025*breath);
-    set('neck',[1,0,0],.008*Math.sin(time*1.3));
-    set('head',[0,0,1],.008*sway);
+    set('spine',.018*breath,0,.012*sway);
+    set('chest',.025*breath,0,.008*sway);
+    set('neck',.008*Math.sin(time*1.3),0,0);
+    set('head',.006*Math.sin(time*1.2+.5),0,.008*sway);
     // Relax the arms away from the clasped bind pose into a natural neutral stance.
-    set('leftShoulder',[0,0,1],-.10);
-    set('rightShoulder',[0,0,1],.10);
-    set('leftArm',[0,0,1],-.20+.012*breath);
-    set('rightArm',[0,0,1],.20-.012*breath);
-    set('leftForeArm',[1,0,0],-.10+.018*breath);
-    set('rightForeArm',[1,0,0],-.10-.018*breath);
-    set('leftHand',[1,0,0],.025);
-    set('rightHand',[1,0,0],.025);
-    set('leftUpLeg',[1,0,0],.008*Math.sin(time*1.2));
-    set('rightUpLeg',[1,0,0],-.008*Math.sin(time*1.2));
+    set('leftShoulder',-.04,0,-.18);
+    set('rightShoulder',-.04,0,.18);
+    set('leftArm',.02,0,-.12+.012*breath);
+    set('rightArm',.02,0,.12-.012*breath);
+    set('leftForeArm',-.10+.018*breath,0,-.035);
+    set('rightForeArm',-.10-.018*breath,0,.035);
+    set('leftHand',.025,0,0);
+    set('rightHand',.025,0,0);
+    set('leftUpLeg',.008*Math.sin(time*1.2),0,-.015);
+    set('rightUpLeg',-.008*Math.sin(time*1.2),0,.015);
   } else if(jumping){
     // Airborne pose: arms open for balance, elbows flex, knees tuck.
-    set('spine',[1,0,0],-.18);
-    set('chest',[1,0,0],-.12);
-    set('leftShoulder',[0,0,1],-.72);
-    set('rightShoulder',[0,0,1],.72);
-    set('leftArm',[0,0,1],-.58);
-    set('rightArm',[0,0,1],.58);
-    set('leftForeArm',[1,0,0],-.62);
-    set('rightForeArm',[1,0,0],-.62);
-    set('leftHand',[1,0,0],-.08);
-    set('rightHand',[1,0,0],-.08);
-    set('leftUpLeg',[1,0,0],-.48);
-    set('rightUpLeg',[1,0,0],-.48);
-    set('leftLeg',[1,0,0],.82);
-    set('rightLeg',[1,0,0],.82);
-    set('head',[1,0,0],.06);
+    set('spine',-.18,0,0);
+    set('chest',-.12,0,0);
+    set('leftShoulder',0,0,-.48);
+    set('rightShoulder',0,0,.48);
+    set('leftArm',-.10,0,-.42);
+    set('rightArm',-.10,0,.42);
+    set('leftForeArm',-.48,0,-.04);
+    set('rightForeArm',-.48,0,.04);
+    set('leftHand',-.08,0,0);
+    set('rightHand',-.08,0,0);
+    set('leftUpLeg',-.42,0,-.035);
+    set('rightUpLeg',-.42,0,.035);
+    set('leftLeg',.68,0,0);
+    set('rightLeg',.68,0,0);
+    set('head',.06,0,0);
   }
 }
 function playCharacterAction(name, fade=0.18){
