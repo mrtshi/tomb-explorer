@@ -221,37 +221,62 @@ characterLoader.load(
     characterModel.scale.setScalar(scale);
     characterModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
 
-    // Lightweight explorer backpack, attached to the character root so it follows
-    // every turn and movement without adding another animated rig or heavy asset.
+    // Compact explorer backpack with rounded canvas body and visible rear straps.
     const packGroup=new THREE.Group();
-    const packFabric=new THREE.MeshStandardMaterial({color:0x354638,roughness:.94});
+    const packFabric=new THREE.MeshStandardMaterial({color:0x354638,roughness:.96});
     const packTrim=new THREE.MeshStandardMaterial({color:0x252d25,roughness:1});
     const packCanvas=new THREE.MeshStandardMaterial({color:0x697052,roughness:1});
-    const packMain=new THREE.Mesh(new THREE.BoxGeometry(.34,.43,.17),packFabric);
+    const packShape=new THREE.Shape();
+    const pw=.15, ph=.19, pr=.045;
+    packShape.moveTo(-pw+pr,-ph);
+    packShape.lineTo(pw-pr,-ph);
+    packShape.quadraticCurveTo(pw,-ph,pw,-ph+pr);
+    packShape.lineTo(pw,ph-pr);
+    packShape.quadraticCurveTo(pw,ph,pw-pr,ph);
+    packShape.lineTo(-pw+pr,ph);
+    packShape.quadraticCurveTo(-pw,ph,-pw,ph-pr);
+    packShape.lineTo(-pw,-ph+pr);
+    packShape.quadraticCurveTo(-pw,-ph,-pw+pr,-ph);
+    const packGeometry=new THREE.ExtrudeGeometry(packShape,{
+      depth:.13,steps:1,bevelEnabled:true,bevelSegments:3,
+      bevelSize:.012,bevelThickness:.012,curveSegments:5
+    });
+    packGeometry.translate(0,0,-.065);
+    const packMain=new THREE.Mesh(packGeometry,packFabric);
     packMain.castShadow=false;
     packGroup.add(packMain);
-    const packFlap=new THREE.Mesh(new THREE.BoxGeometry(.36,.10,.185),packCanvas);
-    packFlap.position.set(0,.19,.005);
+
+    const packFlap=new THREE.Mesh(new THREE.BoxGeometry(.29,.075,.025),packCanvas);
+    packFlap.position.set(0,.145,-.074);
     packFlap.castShadow=false;
     packGroup.add(packFlap);
-    const packFrontPocket=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.035),packCanvas);
-    packFrontPocket.position.set(0,-.075,.103);
+
+    const packFrontPocket=new THREE.Mesh(new THREE.BoxGeometry(.19,.12,.035),packCanvas);
+    packFrontPocket.position.set(0,-.075,-.09);
     packFrontPocket.castShadow=false;
     packGroup.add(packFrontPocket);
+
+    // Shoulder straps sit on the camera-facing side of the backpack.
     for(const side of [-1,1]){
-      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.075,.19,.13),packTrim);
-      pocket.position.set(side*.205,-.055,0);
-      pocket.castShadow=false;
-      packGroup.add(pocket);
-      const strap=new THREE.Mesh(new THREE.BoxGeometry(.045,.34,.035),packTrim);
-      strap.position.set(side*.115,-.005,.095);
-      strap.rotation.z=side*.12;
+      const strap=new THREE.Mesh(new THREE.BoxGeometry(.042,.30,.022),packTrim);
+      strap.position.set(side*.095,-.005,-.083);
+      strap.rotation.z=-side*.10;
       strap.castShadow=false;
       packGroup.add(strap);
+
+      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.055,.145,.095),packCanvas);
+      pocket.position.set(side*.17,-.045,0);
+      pocket.castShadow=false;
+      packGroup.add(pocket);
     }
-    const buckle=new THREE.Mesh(new THREE.BoxGeometry(.065,.025,.018),packTrim);
-    buckle.position.set(0,.095,.126);
+
+    const buckle=new THREE.Mesh(new THREE.BoxGeometry(.052,.022,.012),packTrim);
+    buckle.position.set(0,.095,-.112);
     packGroup.add(buckle);
+    const lowerSeam=new THREE.Mesh(new THREE.BoxGeometry(.20,.012,.012),packTrim);
+    lowerSeam.position.set(0,-.145,-.091);
+    packGroup.add(lowerSeam);
+
     // The model's front faces local +Z, so the backpack sits behind it on -Z.
     packGroup.position.set(0,1.13,-.145);
     characterModel.add(packGroup);
