@@ -195,7 +195,7 @@ function captureRigPoseBones(root){
   const normalized=b=>b.name.toLowerCase().replace(/[^a-z0-9]/g,'');
   const pick=(name)=>all.find(b=>normalized(b)===name.toLowerCase());
   const selected={
-    spine:pick('Spine02')||pick('Spine01')||pick('Spine'),
+    spine:pick('Spine'),
     chest:pick('Spine02')||pick('Spine01'),
     neck:pick('neck'),
     head:pick('Head'),
