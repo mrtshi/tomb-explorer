@@ -188,85 +188,6 @@ let characterMotion='Idle';
 let characterJumping=false;
 let characterBaseY=0;
 let landingPulse=0;
-let rigPoseBones={};
-function captureRigPoseBones(root){
-  const all=[];
-  root.traverse(o=>{if(o.isBone)all.push(o);});
-  const normalized=b=>b.name.toLowerCase().replace(/[^a-z0-9]/g,'');
-  const pick=(name)=>all.find(b=>normalized(b)===name.toLowerCase());
-  const selected={
-    spine:pick('Spine'),
-    chest:pick('Spine02')||pick('Spine01'),
-    neck:pick('neck'),
-    head:pick('Head'),
-    leftShoulder:pick('LeftShoulder'),
-    rightShoulder:pick('RightShoulder'),
-    leftArm:pick('LeftArm'),
-    rightArm:pick('RightArm'),
-    leftForeArm:pick('LeftForeArm'),
-    rightForeArm:pick('RightForeArm'),
-    leftHand:pick('LeftHand'),
-    rightHand:pick('RightHand'),
-    leftUpLeg:pick('LeftUpLeg'),
-    rightUpLeg:pick('RightUpLeg'),
-    leftLeg:pick('LeftLeg'),
-    rightLeg:pick('RightLeg'),
-    hips:pick('Hips')
-  };
-  rigPoseBones={};
-  for(const [key,bone] of Object.entries(selected)){
-    if(bone)rigPoseBones[key]={bone,rest:bone.quaternion.clone()};
-  }
-  console.info('Tomb Explorer rig bones mapped:',Object.keys(rigPoseBones));
-}
-function applyProceduralCharacterPose(time){
-  if(!characterModel)return;
-  const idle=characterReady&&!characterJumping&&characterMotion==='Idle';
-  const jumping=characterJumping;
-  if(!idle&&!jumping)return;
-  const set=(key,x=0,y=0,z=0)=>{
-    const entry=rigPoseBones[key];if(!entry)return;
-    const offset=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));
-    entry.bone.quaternion.copy(entry.rest).multiply(offset);
-  };
-  for(const entry of Object.values(rigPoseBones))entry.bone.quaternion.copy(entry.rest);
-  if(idle){
-    const breath=Math.sin(time*2.0);
-    const sway=Math.sin(time*1.1);
-    set('spine',.018*breath,0,.012*sway);
-    set('chest',.025*breath,0,.008*sway);
-    set('neck',.008*Math.sin(time*1.3),0,0);
-    set('head',.006*Math.sin(time*1.2+.5),0,.008*sway);
-    // Relax the arms away from the clasped bind pose into a natural neutral stance.
-    set('leftShoulder',-.04,0,-.18);
-    set('rightShoulder',-.04,0,.18);
-    set('leftArm',.02,0,-.12+.012*breath);
-    set('rightArm',.02,0,.12-.012*breath);
-    set('leftForeArm',-.10+.018*breath,0,-.035);
-    set('rightForeArm',-.10-.018*breath,0,.035);
-    set('leftHand',.025,0,0);
-    set('rightHand',.025,0,0);
-    set('leftUpLeg',.008*Math.sin(time*1.2),0,-.015);
-    set('rightUpLeg',-.008*Math.sin(time*1.2),0,.015);
-  } else if(jumping){
-    // Airborne pose: arms open for balance, elbows flex, knees tuck.
-    set('spine',-.18,0,0);
-    set('chest',-.12,0,0);
-    set('leftShoulder',0,0,-.48);
-    set('rightShoulder',0,0,.48);
-    set('leftArm',-.10,0,-.42);
-    set('rightArm',-.10,0,.42);
-    set('leftForeArm',-.48,0,-.04);
-    set('rightForeArm',-.48,0,.04);
-    set('leftHand',-.08,0,0);
-    set('rightHand',-.08,0,0);
-    set('leftUpLeg',-.42,0,-.035);
-    set('rightUpLeg',-.42,0,.035);
-    set('leftLeg',.68,0,0);
-    set('rightLeg',.68,0,0);
-    set('head',.06,0,0);
-  }
-}
 function playCharacterAction(name, fade=0.18){
   const next=characterActions[name];
   if(next===activeCharacterAction)return;
@@ -364,7 +285,6 @@ characterLoader.load(
     packGroup.position.set(0,1.13,-.145);
     characterModel.add(packGroup);
 
-    captureRigPoseBones(characterModel);
     characterModel.traverse((node)=>{
       if(node.isMesh){
         node.castShadow=true;
@@ -376,8 +296,7 @@ characterLoader.load(
       }
     });
     player.add(characterModel);
-    // Use animation clips when the supplied GLB contains them. This character file
-    // is currently a static mesh, so movement is handled by the player controller.
+    // Play available rigged clips only. Idle and Jump will be supplied as proper retargeted clips.
     characterMixer=new THREE.AnimationMixer(characterModel);
     for(const clip of gltf.animations){
       const action=characterMixer.clipAction(clip);
