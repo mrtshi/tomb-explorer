@@ -183,6 +183,46 @@ for(let i=0;i<110;i++){
 }
 
 
+// Broad tropical ground leaves with a raised midrib and tapered tips.
+function makeTropicalLeafGeometry(){
+  const vertices=[],indices=[];
+  const segments=8;
+  for(let i=0;i<=segments;i++){
+    const t=i/segments;
+    const width=Math.sin(Math.PI*t)*.105*(1-.28*t);
+    const y=t*.92;
+    const bend=Math.sin(t*Math.PI*.72)*.16;
+    vertices.push(-width,bend,y,0,bend+.035*Math.sin(t*Math.PI),y+.012,width,bend,y);
+    if(i<segments){
+      const k=i*3;indices.push(k,k+1,k+3,k+1,k+4,k+3,k+1,k+2,k+4,k+2,k+5,k+4);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+const tropicalLeafGeo=makeTropicalLeafGeometry();
+const tropicalLeafMats=[
+  new THREE.MeshStandardMaterial({color:0x315d37,roughness:.9,side:THREE.DoubleSide}),
+  new THREE.MeshStandardMaterial({color:0x557b43,roughness:.88,side:THREE.DoubleSide}),
+  new THREE.MeshStandardMaterial({color:0x71894b,roughness:.92,side:THREE.DoubleSide})
+];
+for(let i=0;i<88;i++){
+  const x=(Math.random()-.5)*84,z=(Math.random()-.5)*84;
+  if(Math.abs(x)<10&&z<18&&z>-30)continue;
+  const plant=new THREE.Group();plant.position.set(x,.01,z);
+  const leaves=4+Math.floor(Math.random()*4);
+  for(let j=0;j<leaves;j++){
+    const leaf=new THREE.Mesh(tropicalLeafGeo,tropicalLeafMats[Math.floor(Math.random()*tropicalLeafMats.length)]);
+    const a=j/leaves*Math.PI*2+Math.random()*.5;
+    leaf.rotation.set((Math.random()-.5)*.16,a,(Math.random()-.5)*.2);
+    leaf.scale.set(.72+Math.random()*.7,.65+Math.random()*.65,.72+Math.random()*.75);
+    leaf.position.y=Math.random()*.08;
+    plant.add(leaf);
+  }
+  scene.add(plant);
+}
+
 // Dense, varied tropical grass. Instanced blades keep the added detail inexpensive.
 const grassMat=new THREE.MeshStandardMaterial({
   color:0xffffff,roughness:.94,side:THREE.DoubleSide
@@ -300,6 +340,13 @@ function applyRelief(material,seed,kind,scale=.10){
   material.roughnessMap=detail;
   material.needsUpdate=true;
 }
+// Extend physical detail to the terrain, moss and foliage, not only the temple masonry.
+applyRelief(groundMat,51,'ground',.035);
+applyRelief(mossMat,52,'ground',.055);
+applyRelief(leafMat,53,'leaf',.018);
+applyRelief(leafLight,54,'leaf',.018);
+applyRelief(fernMat,55,'leaf',.025);
+applyRelief(fernTipMat,56,'leaf',.025);
 
 // Main facade: two side wings and a header leave a full-height doorway.
 box(-7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
@@ -473,11 +520,20 @@ const foliageCanopies=[];
 function randPhase(){return Math.random()*Math.PI*2;}
 function tree(x,z,s=1){
   const trunk=cylinder(x,3.5*s,z,.38*s,.58*s,7*s,woodMat,16);trunk.castShadow=true;
-  // Buttress roots
-  for(let j=0;j<4;j++){
-    const a=j*Math.PI/2;
-    const root=box(x+Math.cos(a)*.52*s,.22*s,z+Math.sin(a)*.52*s,.24*s,.42*s,1.65*s,woodMat);
-    root.rotation.y=-a;root.rotation.z=-Math.cos(a)*.18;
+  // Flared buttress roots merge into the forest floor.
+  for(let j=0;j<5;j++){
+    const a=j*Math.PI*2/5;
+    const rootGeo=new THREE.CylinderGeometry(.035*s,.31*s,1.85*s,7,1);
+    const root=new THREE.Mesh(rootGeo,woodMat);
+    root.position.set(x+Math.cos(a)*.72*s,.34*s,z+Math.sin(a)*.72*s);
+    root.rotation.z=-Math.cos(a)*.42;root.rotation.x=Math.sin(a)*.42;
+    root.rotation.y=a;root.castShadow=true;root.receiveShadow=true;scene.add(root);
+  }
+  // Mossy collars and exposed root tendrils at the base.
+  for(let j=0;j<3;j++){
+    const a=j*Math.PI*2/3;
+    const collar=sphere(x+Math.cos(a)*.46*s,.12*s,z+Math.sin(a)*.46*s,.38*s,.10*s,.30*s,mossMat);
+    collar.rotation.y=a;
   }
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3;
@@ -522,6 +578,17 @@ for(let i=0;i<8;i++)cylinder(-24,.95,-15+i*2,.06,.06,1.1,woodMat,5).rotation.z=M
 const waterBump=waterTex.clone();waterBump.colorSpace=THREE.NoColorSpace;waterBump.needsUpdate=true;
 const waterMat=new THREE.MeshStandardMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.055,metalness:.16,roughness:.24,transparent:true,opacity:.88});
 const water=new THREE.Mesh(new THREE.CircleGeometry(8,48),waterMat);water.rotation.x=-Math.PI/2;water.position.set(27,-.02,-21);scene.add(water);
+// Dark, irregular shoreline stones and wet moss soften the geometric pool edge.
+for(let i=0;i<34;i++){
+  const a=i/34*Math.PI*2,r=7.7+Math.random()*.8;
+  const sx=.22+Math.random()*.62,sz=.24+Math.random()*.72;
+  rock(27+Math.cos(a)*r,-.015,-21+Math.sin(a)*r,sx,.12+Math.random()*.2,sz,darkStone);
+}
+for(let i=0;i<18;i++){
+  const a=Math.random()*Math.PI*2,r=8.1+Math.random()*.9;
+  const patch=sphere(27+Math.cos(a)*r,.018,-21+Math.sin(a)*r,.25+Math.random()*.45,.025,.16,mossMat);
+  patch.rotation.y=a;
+}
 const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:waterTex,transparent:true,opacity:.58,roughness:.25});
 const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
 
