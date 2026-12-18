@@ -13,8 +13,17 @@ const objective = document.querySelector('#objective');
 const hint = document.querySelector('#hint');
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8fa99b);
-scene.fog = new THREE.FogExp2(0x8fa99b, 0.008);
+scene.background = new THREE.Color(0x9aafa4);
+scene.fog = new THREE.FogExp2(0x9aafa4, 0.0068);
+// Procedural atmospheric sky: muted tropical canopy tones and a luminous horizon.
+const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;
+const skyCtx=skyCanvas.getContext('2d');
+const skyGradient=skyCtx.createLinearGradient(0,0,0,512);
+skyGradient.addColorStop(0,'#344e48');skyGradient.addColorStop(.34,'#6e8b7e');skyGradient.addColorStop(.72,'#a7bdb0');skyGradient.addColorStop(1,'#c0c9b8');
+skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,1024,512);
+const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.colorSpace=THREE.SRGBColorSpace;
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false,fog:false}));
+skyDome.renderOrder=-10;scene.add(skyDome);
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 220);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
@@ -27,10 +36,10 @@ renderer.toneMappingExposure = 1.22;
 renderer.physicallyCorrectLights = true;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,2.0));
-const sun = new THREE.DirectionalLight(0xffe1b0,3.0);
+scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,1.65));
+const sun = new THREE.DirectionalLight(0xffe6c1,3.2);
 sun.position.set(-25,42,22); sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
+sun.shadow.mapSize.set(2048,2048);
 sun.shadow.bias=-0.00018;
 sun.shadow.normalBias=0.025;
 sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
@@ -63,7 +72,20 @@ function proceduralTexture(base, speckle, seed=1, size=512, style='stone') {
       ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     }
   }
-  if(style==='stone'){
+  if(style==='masonry'){
+    // Staggered cut-stone blocks and recessed mortar seams.
+    const rows=7,cols=5,cell=size/rows;
+    for(let row=0;row<rows;row++){
+      const offset=row%2?cell*.48:0;
+      for(let col=-1;col<cols+1;col++){
+        const x=col*cell+offset,y=row*cell,w=cell*(.88+rand()*.10),h=cell*(.84+rand()*.10);
+        ctx.globalAlpha=.16;ctx.fillStyle='#29291f';ctx.fillRect(x+2,y+2,w,h);
+        ctx.globalAlpha=.08+rand()*.08;ctx.fillStyle=rand()>.5?'#d2c39b':'#343326';ctx.fillRect(x+4,y+4,w-8,h-8);
+        ctx.globalAlpha=.12;ctx.strokeStyle='#d0c19a';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(x+4,y+4);ctx.lineTo(x+w-5,y+4);ctx.stroke();
+      }
+    }
+  }
+  if(style==='stone'||style==='masonry'){
     // Hairline weathering cracks and shallow chipped edges.
     for(let i=0;i<90;i++){
       const x=rand()*size,y=rand()*size;
@@ -101,6 +123,8 @@ stoneTex.repeat.set(2.4,2.4);
 const barkTex=proceduralTexture('#392719','#b18a54',12,512,'bark');
 barkTex.repeat.set(1,3);
 const mossTex=proceduralTexture('#344b2c','#82945a',19,512,'moss');
+const masonryTex=proceduralTexture('#625d4c','#b7a77f',31,512,'masonry');
+masonryTex.repeat.set(2.2,1.25);
 mossTex.repeat.set(2,2);
 const leafTex=proceduralTexture('#173a27','#6d9660',27,512,'leaf');
 leafTex.repeat.set(1,1);
@@ -111,14 +135,15 @@ const mat=(color,roughness=1,map=null,bumpScale=.075)=>{
   if(map){const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;options.bumpMap=bump;options.bumpScale=bumpScale;}
   return new THREE.MeshStandardMaterial(options);
 };
-const groundMat=mat(0x9a9a75,1,groundTex,.12), stoneMat=mat(0xb1a78a,.96,stoneTex,.11),
-darkStone=mat(0x666553,1,stoneTex,.13), mossMat=mat(0x526b3d,.98,mossTex,.09), leafMat=mat(0x183d2b,.96,leafTex,.035),
-leafLight=mat(0x376344,.94,leafTex,.035), woodMat=mat(0x765333,.96,barkTex,.14);
+const groundMat=mat(0x9a9a75,1,groundTex,.16), stoneMat=mat(0xb1a78a,.96,stoneTex,.13),
+darkStone=mat(0x666553,1,stoneTex,.15), mossMat=mat(0x526b3d,.98,mossTex,.11), leafMat=mat(0x183d2b,.96,leafTex,.045),
+leafLight=mat(0x376344,.94,leafTex,.045), woodMat=mat(0x765333,.96,barkTex,.17);
+const templeMat=mat(0xa99d7e,.98,masonryTex,.18);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 function box(x,y,z,sx,sy,sz,material,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
-function cylinder(x,y,z,r1,r2,h,material,segments=8){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=true;scene.add(m);return m;}
-function sphere(x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=false;scene.add(m);return m;}
+function cylinder(x,y,z,r1,r2,h,material,segments=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=true;scene.add(m);return m;}
+function sphere(x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=false;scene.add(m);return m;}
 
 // Uneven jungle floor
 const floorGeo=new THREE.PlaneGeometry(100,100,80,80);
@@ -154,20 +179,20 @@ for(let i=0;i<110;i++){
 
 // Ancient temple facade and fully walkable entrance.
 const templeZ=-27;
-const facadeTrimMat=mat(0x91866b,.94,stoneTex);
-const portalStone=mat(0x77745f,.96,stoneTex);
-const reliefMat=mat(0x454638,.98,stoneTex,.08);
+const facadeTrimMat=mat(0x91866b,.94,masonryTex,.14);
+const portalStone=mat(0x77745f,.96,masonryTex,.16);
+const reliefMat=mat(0x454638,.98,masonryTex,.10);
 const bronzeMat=mat(0x80653a,.48);
-const wornStoneMat=mat(0x8c8062,.98,stoneTex,.12);
+const wornStoneMat=mat(0x8c8062,.98,masonryTex,.18);
 const entranceWidth=5.4;
 const entranceFloor=.72;
 const entranceTop=4.62;
 const sideWidth=(24-entranceWidth)/2;
 
 // Main facade: two side wings and a header leave a full-height doorway.
-box(-7.35,3.5,templeZ,sideWidth,7,2.2,stoneMat);
-box(7.35,3.5,templeZ,sideWidth,7,2.2,stoneMat);
-box(0,(entranceTop+7)/2,templeZ,entranceWidth,7-entranceTop,2.2,stoneMat);
+box(-7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
+box(7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
+box(0,(entranceTop+7)/2,templeZ,entranceWidth,7-entranceTop,2.2,templeMat);
 box(0,7.1,templeZ,27,1.05,3,darkStone);
 box(0,6.52,templeZ+1.16,23.2,.18,.16,facadeTrimMat);
 
@@ -191,7 +216,7 @@ for(const x of [-10,-7.4,7.4,10]){
 for(const x of [-8.7,8.7]){
   box(x,4.55,templeZ+1.20,1.30,1.62,.10,facadeTrimMat,false);
   box(x,4.55,templeZ+1.27,.94,1.24,.035,reliefMat,false);
-  box(x,4.55,templeZ+1.30,.62,.90,.035,stoneMat,false);
+  box(x,4.55,templeZ+1.30,.62,.90,.035,templeMat,false);
   box(x,5.02,templeZ+1.33,.18,.34,.035,reliefMat,false);
   box(x,4.08,templeZ+1.33,.18,.34,.035,reliefMat,false);
 }
@@ -247,7 +272,7 @@ for(const x of [-2.78,2.78]){
   }
 }
 box(0,4.88,templeZ-7.5,5.9,.28,15.2,darkStone);
-box(0,2.78,templeZ-15.1,5.9,4.15,.45,stoneMat);
+box(0,2.78,templeZ-15.1,5.9,4.15,.45,templeMat);
 
 // Warm wall lamps reveal the corridor depth.
 const torchGlowMat=new THREE.MeshStandardMaterial({color:0xffb45b,emissive:0xff7a22,emissiveIntensity:2.2,roughness:.4});
@@ -268,7 +293,7 @@ sphere(0,2.02,templeZ-14.25,.42,.62,.42,torchGlowMat);
 for(let i=0;i<8;i++){
   const top=(i+1)*.09;
   const z=-16.2-i*1.30;
-  box(0,top/2,z,9.4,top,1.36,stoneMat);
+  box(0,top/2,z,9.4,top,1.36,templeMat);
   box(0,top+.035,z+.64,9.45,.07,.12,facadeTrimMat);
 }
 box(0,entranceFloor-.12,-26.48,8.2,.24,1.75,portalStone);
@@ -303,8 +328,10 @@ for(let i=0;i<13;i++){
 }
 
 // Jungle trees: trunks, layered canopy and hanging vines
+const foliageCanopies=[];
+function randPhase(){return Math.random()*Math.PI*2;}
 function tree(x,z,s=1){
-  cylinder(x,3.5*s,z,.38*s,.58*s,7*s,woodMat,12);
+  const trunk=cylinder(x,3.5*s,z,.38*s,.58*s,7*s,woodMat,16);trunk.castShadow=true;
   // Buttress roots
   for(let j=0;j<4;j++){
     const a=j*Math.PI/2;
@@ -321,7 +348,8 @@ function tree(x,z,s=1){
     const a=i*2.399, r=(.4+Math.random()*2.0)*s;
     const crown=sphere(x+Math.cos(a)*r,6.8*s+Math.random()*1.4*s,z+Math.sin(a)*r,
       1.35*s, .78*s, 1.25*s, Math.random()>.38?leafMat:leafLight);
-    crown.rotation.y=a;
+    crown.rotation.y=a;crown.castShadow=true;
+    foliageCanopies.push({mesh:crown,phase:randPhase(),baseX:crown.rotation.x,baseZ:crown.rotation.z});
   }
   // Hanging lianas
   for(let i=0;i<4;i++){
@@ -691,6 +719,9 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  relic.rotation.y+=dt*.7;relic.position.y=Math.sin(clock.elapsedTime*1.8)*.10;relicGroup.rotation.y+=dt*.22;relicRing.rotation.z+=dt*.42;
+ waterTex.offset.x=(clock.elapsedTime*.012)%1;waterTex.offset.y=(clock.elapsedTime*.006)%1;
+ waterfall.position.x=35+Math.sin(clock.elapsedTime*.65)*.035;
+ for(const leaf of foliageCanopies){leaf.mesh.rotation.x=leaf.baseX+Math.sin(clock.elapsedTime*.8+leaf.phase)*.018;leaf.mesh.rotation.z=leaf.baseZ+Math.cos(clock.elapsedTime*.7+leaf.phase)*.022;}
  for(const rune of runeObjects){if(!rune.found){rune.crystal.rotation.y+=dt*.65;rune.crystal.position.y=.66+Math.sin(clock.elapsedTime*2.2+rune.index)*.07;rune.group.rotation.y+=dt*.12;}}
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
