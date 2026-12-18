@@ -21,6 +21,18 @@ const skyCtx=skyCanvas.getContext('2d');
 const skyGradient=skyCtx.createLinearGradient(0,0,0,512);
 skyGradient.addColorStop(0,'#344e48');skyGradient.addColorStop(.34,'#6e8b7e');skyGradient.addColorStop(.72,'#a7bdb0');skyGradient.addColorStop(1,'#c0c9b8');
 skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,1024,512);
+// Thin humid tropical cloud banks soften the otherwise flat horizon.
+skyCtx.save();skyCtx.filter='blur(22px)';
+for(let i=0;i<34;i++){
+  const x=(i*173)%1120-40,y=115+(i*67)%245;
+  const w=70+(i*29)%190,h=10+(i*11)%28;
+  const cloud=skyCtx.createRadialGradient(x,y,2,x,y,w);
+  cloud.addColorStop(0,'rgba(225,232,214,.24)');
+  cloud.addColorStop(.55,'rgba(211,225,211,.10)');
+  cloud.addColorStop(1,'rgba(211,225,211,0)');
+  skyCtx.fillStyle=cloud;skyCtx.beginPath();skyCtx.ellipse(x,y,w,h,0,0,Math.PI*2);skyCtx.fill();
+}
+skyCtx.restore();
 const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.colorSpace=THREE.SRGBColorSpace;
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false,fog:false}));
 skyDome.renderOrder=-10;scene.add(skyDome);
@@ -445,6 +457,35 @@ for(let i=0;i<12;i++){
   const ray=box(Math.sin(a)*.84,5.92+Math.cos(a)*.84,templeZ+1.36,.09,.34,.055,bronzeMat,false);
   ray.rotation.z=-a;
 }
+// Fine climbing vines soften the hard edges of the ancient masonry.
+const vineMat=new THREE.MeshStandardMaterial({color:0x314b2b,roughness:.96});
+const vineLeafMat=new THREE.MeshStandardMaterial({color:0x42653a,roughness:.9,side:THREE.DoubleSide});
+for(const x of [-11.1,-9.7,-6.25,-4.85,4.85,6.25,9.7,11.1]){
+  const length=1.45+Math.random()*2.6;
+  const points=[];
+  for(let p=0;p<=6;p++){
+    const t=p/6;
+    points.push(new THREE.Vector3(
+      x+Math.sin(t*5+x)*.10,
+      6.05-length*t,
+      templeZ-1.19-Math.sin(t*Math.PI)*.035
+    ));
+  }
+  const curve=new THREE.CatmullRomCurve3(points);
+  const vine=new THREE.Mesh(new THREE.TubeGeometry(curve,18,.018,5,false),vineMat);
+  vine.castShadow=true;scene.add(vine);
+  for(let p=1;p<=5;p++){
+    const t=p/6;
+    const point=curve.getPoint(t);
+    for(const side of [-1,1]){
+      const leaf=new THREE.Mesh(new THREE.SphereGeometry(.075,7,5),vineLeafMat);
+      leaf.scale.set(.55,1.65,.22);
+      leaf.position.set(point.x+side*.09,point.y,point.z-.012);
+      leaf.rotation.z=side*.55;scene.add(leaf);
+    }
+  }
+}
+
 // Shallow carved glyphs flank the doorway.
 for(const side of [-1,1]){
   for(let i=0;i<5;i++){
