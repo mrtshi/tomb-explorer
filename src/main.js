@@ -647,6 +647,10 @@ loadPolyHavenPBR('mossy_stone_wall',templeMat,7.5,2.8,.82);
 // Scanned bark replaces the hand-painted fallback bark wherever procedural
 // trunks and roots are used.
 loadPolyHavenPBR('bark_brown_02',woodMat,1.15,3.8,.9);
+// Shared scanned bark material for imported tree trunks and branches.
+// Poly Haven's CC0 bark set supplies diffuse, normal and roughness maps.
+const treeBarkMaterial=mat(0x8b6845,.96,barkTex,.12);
+loadPolyHavenPBR('bark_brown_02',treeBarkMaterial,1.1,3.6,.95);
 
 // Broken patches of scanned moss, leaves and damp organic debris interrupt
 // the repeating base soil. Their irregular outlines overlap naturally.
@@ -1022,18 +1026,20 @@ function addEnvironmentCopies(source,spots,{height=10,randomScale=.12,centerFoot
         const material=sourceMaterial.clone();
         const materialName=(sourceMaterial.name||'').toLowerCase();
         const meshName=(node.name||'').toLowerCase();
-        const isBark=/bark|trunk|wood|stem|branch/.test(materialName+' '+meshName);
+        let isBark=/bark|trunk|wood|stem|branch/.test(materialName+' '+meshName);
         const isLeaf=/leaf|leaves|foliage|frond|canopy|needle/.test(materialName+' '+meshName);
+        // Many optimized GLBs use generic node/material names. Detect tall,
+        // narrow meshes geometrically so their trunks still receive scanned bark.
+        if(!isBark&&!isLeaf&&node.geometry){
+          if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+          const dimensions=node.geometry.boundingBox.getSize(new THREE.Vector3());
+          isBark=dimensions.y>Math.max(dimensions.x,dimensions.z)*1.55&&dimensions.y>1.2;
+        }
         if(isBark){
-          material.roughness=.88;
-          material.envMapIntensity=.48;
-          if(!material.map){
-            material.map=barkTex;
-            material.bumpMap=barkTex.clone();
-            material.bumpMap.colorSpace=THREE.NoColorSpace;
-            material.bumpMap.repeat.set(1.2,3.8);
-            material.bumpScale=.12;
-          }
+          const tint=.9+Math.random()*.2;
+          treeBarkMaterial.color.setScalar(tint);
+          node.material=treeBarkMaterial;
+          return;
         }else if(isLeaf){
           material.roughness=.9;
           material.envMapIntensity=.62;
