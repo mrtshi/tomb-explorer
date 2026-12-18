@@ -944,25 +944,99 @@ for(let i=0;i<18;i++){
   const patch=sphere(27+Math.cos(a)*r,.018,-21+Math.sin(a)*r,.25+Math.random()*.45,.025,.16,mossMat);
   patch.rotation.y=a;
 }
-const fallTex=waterTex.clone();fallTex.repeat.set(1.5,5);fallTex.needsUpdate=true;
-const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:fallTex,transparent:true,opacity:.66,roughness:.2,metalness:.08,side:THREE.DoubleSide,depthWrite:false});
+// A real waterfall must originate at a visible rock ledge and land inside
+// the pool. Build the cliff first so the water sheet is never suspended in air.
+const fallX=31.5, fallZ=-22.0, cliffFaceZ=-23.55, fallTop=12.2, fallHeight=12.35;
+rock(fallX,0,cliffFaceZ,7.8,14.5,3.2,darkStone);
+rock(fallX-4.1,0,cliffFaceZ+.15,3.1,9.2,3.5,stoneMat);
+rock(fallX+4.0,0,cliffFaceZ+.1,3.2,10.8,3.4,stoneMat);
+// Broken overhanging cap stones define the lip from which the stream drops.
+for(let i=0;i<9;i++){
+  const x=fallX-4.1+i*1.02;
+  rock(x,fallTop-.55,cliffFaceZ+.05,.75+Math.random()*.5,.9+Math.random()*.7,1.05,darkStone);
+}
+// A shallow runnel feeds the lip from behind the cliff.
+const sourceStream=new THREE.Mesh(
+  new THREE.PlaneGeometry(5.6,8,24,24),
+  new THREE.MeshStandardMaterial({color:0x6d9e98,roughness:.16,metalness:.04,transparent:true,opacity:.88})
+);
+sourceStream.rotation.x=-Math.PI/2;
+sourceStream.position.set(fallX,fallTop-.12,cliffFaceZ-4.0);
+scene.add(sourceStream);
+for(let side of [-1,1]){
+  for(let i=0;i<6;i++){
+    rock(fallX+side*(3.1+Math.random()*.5),fallTop-.2,cliffFaceZ-7+i*1.25,
+      .55+Math.random()*.35,.65+Math.random()*.4,.75+Math.random()*.5,stoneMat);
+  }
+}
+// Layered narrow sheets and broken side rivulets create a less uniform cascade.
+const fallCanvas=document.createElement('canvas');
+fallCanvas.width=256;fallCanvas.height=512;
+const fallCtx=fallCanvas.getContext('2d');
+const fallGradient=fallCtx.createLinearGradient(0,0,0,512);
+fallGradient.addColorStop(0,'rgba(213,239,228,.18)');
+fallGradient.addColorStop(.12,'rgba(184,224,215,.72)');
+fallGradient.addColorStop(.72,'rgba(146,202,194,.78)');
+fallGradient.addColorStop(1,'rgba(224,244,230,.9)');
+fallCtx.fillStyle=fallGradient;fallCtx.fillRect(0,0,256,512);
+for(let i=0;i<95;i++){
+  const x=Math.random()*256,y=Math.random()*512,w=.5+Math.random()*3.2;
+  fallCtx.globalAlpha=.08+Math.random()*.28;
+  fallCtx.strokeStyle=Math.random()>.5?'#f2fff7':'#4d8d86';
+  fallCtx.lineWidth=w;fallCtx.beginPath();
+  fallCtx.moveTo(x,y);fallCtx.bezierCurveTo(x+(Math.random()-.5)*12,y+70,x+(Math.random()-.5)*8,y+160,x+(Math.random()-.5)*14,y+260);
+  fallCtx.stroke();
+}
+fallCtx.globalAlpha=1;
+const fallTexture=new THREE.CanvasTexture(fallCanvas);
+fallTexture.colorSpace=THREE.SRGBColorSpace;
+fallTexture.wrapS=THREE.RepeatWrapping;fallTexture.wrapT=THREE.RepeatWrapping;
+fallTexture.repeat.set(1,1.8);
+const fallMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,map:fallTexture,transparent:true,opacity:.78,
+  roughness:.14,metalness:0,side:THREE.DoubleSide,depthWrite:false
+});
 const waterfallClock={value:0};
 fallMat.onBeforeCompile=(shader)=>{
   shader.uniforms.uFallTime=waterfallClock;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uFallTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uFallTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-transformed.x+=sin(uv.y*13.0+uFallTime*2.4)*.045;
-transformed.z+=cos(uv.y*9.0-uFallTime*1.8)*.025;`);
+transformed.x+=sin(uv.y*11.0+uFallTime*2.1)*.055;
+transformed.z+=cos(uv.y*7.0-uFallTime*1.65)*.035;`);
 };
-fallMat.customProgramCacheKey=()=>'tomb-waterfall-v2';
-const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14,12,32),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
-// Fine foam at the foot of the fall, broken into small irregular highlights.
-const foamMat=new THREE.MeshBasicMaterial({color:0xc5e6d8,transparent:true,opacity:.25,depthWrite:false});
-for(let i=0;i<18;i++){
-  const foam=new THREE.Mesh(new THREE.CircleGeometry(.12+Math.random()*.28,9),foamMat);
-  foam.rotation.x=-Math.PI/2;foam.position.set(35+(Math.random()-.5)*6,.035,-22+(Math.random()-.5)*1.1);
+fallMat.customProgramCacheKey=()=>'tomb-waterfall-rock-fed-v3';
+const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(5.8,fallHeight,20,48),fallMat);
+waterfall.position.set(fallX,fallTop-fallHeight/2,fallZ);
+scene.add(waterfall);
+// A few thinner rivulets cling to the cliff edges rather than floating beside it.
+for(const side of [-1,1]){
+  const rivulet=new THREE.Mesh(new THREE.PlaneGeometry(.45+Math.random()*.35,fallHeight*.62,3,24),fallMat);
+  rivulet.position.set(fallX+side*(3.05+Math.random()*.25),fallTop-fallHeight*.31,fallZ-.025);
+  scene.add(rivulet);
+}
+// Foam and spray are concentrated at the actual impact line in the pool.
+const foamMat=new THREE.MeshBasicMaterial({color:0xd9f3e9,transparent:true,opacity:.42,depthWrite:false});
+for(let i=0;i<42;i++){
+  const foam=new THREE.Mesh(new THREE.CircleGeometry(.08+Math.random()*.32,10),foamMat.clone());
+  foam.rotation.x=-Math.PI/2;
+  foam.position.set(fallX+(Math.random()-.5)*5.2,.045+Math.random()*.035,fallZ+.15+(Math.random()-.5)*1.0);
   scene.add(foam);
 }
+const sprayCount=90;
+const sprayPositions=new Float32Array(sprayCount*3);
+const sprayBase=[];
+for(let i=0;i<sprayCount;i++){
+  const x=fallX+(Math.random()-.5)*4.8;
+  const y=.2+Math.random()*1.5;
+  const z=fallZ+.2+(Math.random()-.5)*1.5;
+  sprayPositions.set([x,y,z],i*3);sprayBase.push([x,y,z,Math.random()*Math.PI*2]);
+}
+const sprayGeometry=new THREE.BufferGeometry();
+sprayGeometry.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));
+const sprayPoints=new THREE.Points(sprayGeometry,new THREE.PointsMaterial({
+  color:0xd8f5ed,size:.075,sizeAttenuation:true,transparent:true,opacity:.48,depthWrite:false
+}));
+scene.add(sprayPoints);
 
 
 // Subtle jungle atmosphere: drifting motes and fireflies, kept lightweight.
@@ -1496,7 +1570,7 @@ function animate(){
  waterWaveClock.value=clock.elapsedTime;
  waterfallClock.value=clock.elapsedTime;
  fallTex.offset.y=(clock.elapsedTime*.34)%1;
- waterfall.position.x=35+Math.sin(clock.elapsedTime*.65)*.035;
+ waterfall.position.x=fallX+Math.sin(clock.elapsedTime*.65)*.012;\n for(let i=0;i<sprayCount;i++){\n   const [x,y,z,phase]=sprayBase[i];\n   const t=(clock.elapsedTime*.8+phase)%(Math.PI*2);\n   sprayPositions[i*3]=x+Math.sin(t*1.7)*.24;\n   sprayPositions[i*3+1]=y+Math.abs(Math.sin(t))* .55;\n   sprayPositions[i*3+2]=z+Math.cos(t*1.3)*.18;\n }\n sprayGeometry.attributes.position.needsUpdate=true;\n fallTexture.offset.y=(clock.elapsedTime*.22)%1;
  for(let i=0;i<moteCount;i++){
    const base=moteBase[i],phase=motePhase[i];
    motePositions[i*3]=base[0]+Math.sin(clock.elapsedTime*.22+phase)*.22;
