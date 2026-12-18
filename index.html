@@ -1,45 +1,31 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101a17" />
-    <title>Tomb Explorer: Lost Civilization</title>
-  </head>
-  <body>
-    <div id="app">
-      <div id="loading">
-        <div class="loading-mark">TE</div>
-        <div class="loading-title">TOMB EXPLORER</div>
-        <div class="loading-subtitle">LOST CIVILIZATION</div>
-        <div class="loading-bar"><span></span></div>
-        <div class="loading-note">Загрузка экспедиции…</div>
-      </div>
-      <div id="hud" class="hidden">
-        <div class="hud-top">
-          <div class="brand"><span class="brand-mark">TE</span><span>TOMB EXPLORER <small>LOST CIVILIZATION</small></span></div>
-          <div class="objective"><span class="objective-label">ЗАДАНИЕ</span><strong id="objective">Найдите вход в древний храм</strong></div>
-        </div>
-        <div class="hud-bottom">
-          <div class="location"><span class="location-dot"></span><span>ЮЖНЫЕ ДЖУНГЛИ</span></div>
-          <div class="hint" id="hint">WASD — движение · Мышь — камера · Пробел — прыжок</div>
-        </div>
-        <div id="toast" class="toast"></div>
-        <div id="crosshair"></div>
-      </div>
-      <div id="start-screen">
-        <div class="start-panel">
-          <div class="eyebrow">НЕИЗВЕДАННАЯ ТЕРРИТОРИЯ · ЭКСПЕДИЦИЯ 01</div>
-          <h1>TOMB<br><em>EXPLORER</em></h1>
-          <p class="subtitle">LOST CIVILIZATION</p>
-          <p class="intro">Глубоко в джунглях скрывается храм, которого нет ни на одной карте. Найдите путь к его воротам и раскройте первую тайну затерянной цивилизации.</p>
-          <button id="start-button">НАЧАТЬ ЭКСПЕДИЦИЮ <span>→</span></button>
-          <div class="start-controls">W A S D <span>движение</span>　 SPACE <span>прыжок</span>　 E <span>осмотр</span></div>
-        </div>
-      </div>
-      <div id="pause" class="overlay hidden"><div class="pause-panel"><div class="eyebrow">ЭКСПЕДИЦИЯ ПРИОСТАНОВЛЕНА</div><h2>ПАУЗА</h2><p>Нажмите Esc, чтобы продолжить</p></div></div>
-      <div id="win-screen" class="overlay hidden"><div class="pause-panel"><div class="eyebrow">ЭКСПЕДИЦИЯ 01 · ЮЖНЫЕ ДЖУНГЛИ</div><h2>ТАЙНА<br>РАСКРЫТА</h2><p>Три печати восстановлены. Древний артефакт найден.</p><p class="win-subtitle">TOMB EXPLORER · LOST CIVILIZATION</p><button onclick="location.reload()">НОВАЯ ЭКСПЕДИЦИЯ <span>↻</span></button></div></div>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#1c292c">
+<title>Соседские проделки — браузерная игра</title>
+</head>
+<body>
+<div id="app">
+ <div id="hud" class="hidden">
+  <div class="topbar"><div class="logo">СОСЕДСКИЕ ПРОДЕЛКИ<small>ДОМАШНЕЕ ШОУ · ВЫПУСК 01</small></div>
+   <div class="mission"><span>ВАША ЦЕЛЬ</span><strong id="objective">Устройте 3 пакости соседу (0/3)</strong></div>
+  </div>
+  <div class="bottom-bar"><div class="score">СЧЁТ <b id="score">0000</b></div><div class="controls"><b>A / D</b> — ходить　<b>W / S</b> — глубина　<b>Shift</b> — бежать　<b>E</b> — действие　<b>Q</b> — спрятаться</div><div class="status" id="status">Найдите предметы и подложите соседу</div></div>
+  <div id="toast"></div><div id="alert"></div>
+ </div>
+ <div id="start-screen">
+  <div class="panel">
+   <div class="eyebrow">СОСЕДСКОЕ ШОУ · СЕЗОН 1 · СЕРИЯ 1</div>
+   <h1>СОСЕДСКИЕ<br><span>ПРОДЕЛКИ</span></h1>
+   <div class="subtitle">ОДИН ДОМ · ОДИН СОСЕД · МНОГО ПАКОСТЕЙ</div>
+   <p class="intro">Прокрадитесь по дому, найдите полезные предметы и устройте соседу три хитрые ловушки. Следите за его маршрутом — если он вас заметит, игра закончится!</p>
+   <button id="start-button">НАЧАТЬ ПРОДЕЛКИ　➜</button>
+   <div class="keyguide"><b>A / D</b> движение　<b>W / S</b> ближе / дальше<br><b>Shift</b> бег　<b>E</b> подобрать или установить　<b>Q</b> спрятаться в шкафу　<b>Esc</b> пауза</div>
+  </div>
+ </div>
+ <div id="pause" class="overlay hidden"><div class="panel"><div class="eyebrow">ЭФИР ПРИОСТАНОВЛЕН</div><h2>ПАУЗА</h2><p>Сосед пока ничего не подозревает.</p><button id="resume-button">ПРОДОЛЖИТЬ</button></div></div>
+ <div id="end-screen" class="overlay hidden"><div class="panel"><div class="eyebrow">СОСЕДСКОЕ ШОУ · ИТОГ ВЫПУСКА</div><h2 id="end-title">СОСЕД ПОПАЛСЯ!</h2><p id="end-copy"></p><button id="retry-button">СЫГРАТЬ ЕЩЁ РАЗ</button></div></div>
+</div>
+<script type="module" src="/src/neighbour-game.js"></script>
+</body></html>
