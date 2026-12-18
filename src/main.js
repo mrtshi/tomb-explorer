@@ -382,6 +382,41 @@ const water=new THREE.Mesh(new THREE.CircleGeometry(8,48),waterMat);water.rotati
 const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:waterTex,transparent:true,opacity:.58,roughness:.25});
 const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
 
+
+// Subtle jungle atmosphere: drifting motes and fireflies, kept lightweight.
+const moteCount=76;
+const motePositions=new Float32Array(moteCount*3);
+const moteBase=[];
+const motePhase=[];
+for(let i=0;i<moteCount;i++){
+  const x=(Math.random()-.5)*74;
+  const z=(Math.random()-.5)*74;
+  const y=.35+Math.random()*3.8;
+  motePositions[i*3]=x;motePositions[i*3+1]=y;motePositions[i*3+2]=z;
+  moteBase.push([x,y,z]);motePhase.push(Math.random()*Math.PI*2);
+}
+const moteGeometry=new THREE.BufferGeometry();
+moteGeometry.setAttribute('position',new THREE.BufferAttribute(motePositions,3));
+const moteMaterial=new THREE.PointsMaterial({
+  color:0xd8d29a,size:.065,sizeAttenuation:true,transparent:true,
+  opacity:.56,depthWrite:false,blending:THREE.AdditiveBlending
+});
+const jungleMotes=new THREE.Points(moteGeometry,moteMaterial);
+jungleMotes.frustumCulled=false;scene.add(jungleMotes);
+
+// Fine concentric ripples make the pool read as moving water.
+const rippleMaterial=new THREE.MeshBasicMaterial({
+  color:0x9bd8cb,transparent:true,opacity:.24,depthWrite:false
+});
+const poolRipples=[];
+for(let i=0;i<3;i++){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.018,5,48),rippleMaterial.clone());
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(27,.025+i*.002,-21);
+  ring.userData.phase=i*.95;
+  scene.add(ring);poolRipples.push(ring);
+}
+
 // Playable explorer: load the supplied GLB character.
 const player=new THREE.Group();
 scene.add(player);
@@ -623,7 +658,7 @@ function updateCamera(dt){
  camera.lookAt(target);
 }
 function onKey(e,down){if(down&&!keys[e.code])justPressed[e.code]=true;keys[e.code]=down;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
- if(down&&e.code==='Escape'&&started){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);if(paused)document.exitPointerLock?.();}}
+ if(down&&e.code==='Escape'&&started&&!gameCompleted){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);if(paused)document.exitPointerLock?.();}}
 addEventListener('keydown',e=>onKey(e,true));addEventListener('keyup',e=>onKey(e,false));
 renderer.domElement.addEventListener('click',()=>{if(started&&!paused&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('pointerlockchange',()=>{
@@ -720,7 +755,21 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  relic.rotation.y+=dt*.7;relic.position.y=Math.sin(clock.elapsedTime*1.8)*.10;relicGroup.rotation.y+=dt*.22;relicRing.rotation.z+=dt*.42;
  waterTex.offset.x=(clock.elapsedTime*.012)%1;waterTex.offset.y=(clock.elapsedTime*.006)%1;
+ waterBump.offset.x=waterTex.offset.x;waterBump.offset.y=waterTex.offset.y;
  waterfall.position.x=35+Math.sin(clock.elapsedTime*.65)*.035;
+ for(let i=0;i<moteCount;i++){
+   const base=moteBase[i],phase=motePhase[i];
+   motePositions[i*3]=base[0]+Math.sin(clock.elapsedTime*.22+phase)*.22;
+   motePositions[i*3+1]=base[1]+Math.sin(clock.elapsedTime*.48+phase)*.18;
+   motePositions[i*3+2]=base[2]+Math.cos(clock.elapsedTime*.19+phase)*.22;
+ }
+ moteGeometry.attributes.position.needsUpdate=true;
+ for(const ring of poolRipples){
+   const phase=(clock.elapsedTime*.22+ring.userData.phase)%(Math.PI*2);
+   const scale=.35+(phase/(Math.PI*2))*2.4;
+   ring.scale.setScalar(scale);
+   ring.material.opacity=.20*(1-phase/(Math.PI*2));
+ }
  for(const leaf of foliageCanopies){leaf.mesh.rotation.x=leaf.baseX+Math.sin(clock.elapsedTime*.8+leaf.phase)*.018;leaf.mesh.rotation.z=leaf.baseZ+Math.cos(clock.elapsedTime*.7+leaf.phase)*.022;}
  for(const rune of runeObjects){if(!rune.found){rune.crystal.rotation.y+=dt*.65;rune.crystal.position.y=.66+Math.sin(clock.elapsedTime*2.2+rune.index)*.07;rune.group.rotation.y+=dt*.12;}}
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
