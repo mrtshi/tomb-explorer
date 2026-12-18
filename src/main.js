@@ -296,11 +296,11 @@ const grassGeo=new THREE.BufferGeometry();
 grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(grassVerts,3));
 grassGeo.setIndex(grassIndices);
 grassGeo.computeVertexNormals();
-const grassCount=7600;
+const grassCount=22000;
 const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,grassCount);
 grassInstances.frustumCulled=false;
 const grassDummy=new THREE.Object3D();
-const grassColors=[new THREE.Color(0x566b37),new THREE.Color(0x71804a),new THREE.Color(0x89905a),new THREE.Color(0x3d5a32)];
+const grassColors=Array.from({length:36},()=>new THREE.Color().setHSL(.19+Math.random()*.075,.24+Math.random()*.34,.22+Math.random()*.24));
 let grassPlaced=0,grassAttempts=0;
 while(grassPlaced<grassCount&&grassAttempts<grassCount*5){
   grassAttempts++;
@@ -534,7 +534,7 @@ for(let i=0;i<patchPositions.count;i++){
 }
 litterPatchGeo.computeVertexNormals();
 litterPatchGeo.setAttribute('uv2',litterPatchGeo.attributes.uv);
-for(let i=0;i<44;i++){
+for(let i=0;i<110;i++){
   let x=0,z=0,tries=0;
   do{
     x=(Math.random()-.5)*82;z=(Math.random()-.5)*82;tries++;
@@ -757,14 +757,14 @@ const foliageLeafMaterial=new THREE.MeshStandardMaterial({
   alphaTest:.08
 });
 
-const foliageLeafCapacity=3200;
+const foliageLeafCapacity=14000;
 const foliageLeafInstances=new THREE.InstancedMesh(foliageLeafGeometry,foliageLeafMaterial,foliageLeafCapacity);
 foliageLeafInstances.castShadow=false;foliageLeafInstances.receiveShadow=true;
 const foliageLeafDummy=new THREE.Object3D();
 let foliageLeafCount=0;
-const foliageLeafColors=[new THREE.Color(0x244d2d),new THREE.Color(0x35683a),new THREE.Color(0x527c43),new THREE.Color(0x71864b)];
+const foliageLeafColors=Array.from({length:48},()=>new THREE.Color().setHSL(.20+Math.random()*.12,.30+Math.random()*.38,.16+Math.random()*.28));
 function addCanopyLeaves(crown,s){
-  for(let j=0;j<8&&foliageLeafCount<foliageLeafCapacity;j++){
+  for(let j=0;j<15&&foliageLeafCount<foliageLeafCapacity;j++){
     const a=Math.random()*Math.PI*2;
     foliageLeafDummy.position.set(
       crown.position.x+Math.cos(a)*(.48+Math.random()*.72)*s,
@@ -772,7 +772,7 @@ function addCanopyLeaves(crown,s){
       crown.position.z+Math.sin(a)*(.48+Math.random()*.72)*s
     );
     foliageLeafDummy.rotation.set((Math.random()-.5)*.9,a,(Math.random()-.5)*.8);
-    foliageLeafDummy.scale.set((.09+Math.random()*.055)*s,(.28+Math.random()*.25)*s,.035*s);
+    foliageLeafDummy.scale.set((.075+Math.random()*.085)*s,(.22+Math.random()*.34)*s,(.022+Math.random()*.026)*s);
     foliageLeafDummy.updateMatrix();
     foliageLeafInstances.setMatrixAt(foliageLeafCount,foliageLeafDummy.matrix);
     foliageLeafInstances.setColorAt(foliageLeafCount,foliageLeafColors[Math.floor(Math.random()*foliageLeafColors.length)]);
@@ -814,8 +814,8 @@ function tree(x,z,s=1){
     foliageCanopies.push({mesh:crown,phase:randPhase(),baseX:crown.rotation.x,baseZ:crown.rotation.z});
   }
   // Hanging lianas
-  for(let i=0;i<4;i++){
-    const a=i*1.57, vx=x+Math.cos(a)*.65*s, vz=z+Math.sin(a)*.65*s;
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3, vx=x+Math.cos(a)*.65*s, vz=z+Math.sin(a)*.65*s;
     const vine=cylinder(vx,4.4*s,vz,.025*s,.035*s,3.8*s,fernMat,6);
     vine.rotation.z=(Math.random()-.5)*.12;
   }
@@ -825,12 +825,12 @@ function tree(x,z,s=1){
 const environmentAssetLoader=new GLTFLoader();
 const jungleTreeSpots=[
   [-37,-34],[-22,-39],[36,-37],[22,-40],[-40,-7],[40,8],
-  [-37,30],[-20,39],[20,39],[38,31],[-8,42],[9,42]
+  [-37,30],[-20,39],[20,39],[38,31],[-8,42],[9,42],[-29,-43],[29,-44],[-44,-23],[44,-18],[-43,18],[43,18],[-29,43],[30,43],[-12,46],[12,46],[-46,-2],[46,-2]
 ];
 const buttressTreeSpots=[
-  [-31,-19],[31,-10],[-34,15],[34,20],[-17,31],[17,33]
+  [-31,-19],[31,-10],[-34,15],[34,20],[-17,31],[17,33],[-25,-5],[25,5],[-39,24],[39,-29],[-8,34],[8,-36],[-45,11],[45,32]
 ];
-const palmSpots=[[-28,-28],[29,-27],[-39,3],[38,28],[27,39]];
+const palmSpots=[[-28,-28],[29,-27],[-39,3],[38,28],[27,39],[-45,-35],[45,-40],[-12,45],[14,-45]];
 function addEnvironmentCopies(source,spots,{height=10,randomScale=.12,centerFootprint=false,shadow=true}={}){
   const sourceBounds=new THREE.Box3().setFromObject(source);
   const sourceSize=sourceBounds.getSize(new THREE.Vector3());
@@ -886,7 +886,7 @@ loadEnvironmentAsset(
 );
 // Textured fern clusters and mixed moss/fern/sapling ground-cover patches.
 const undergrowthSpots=[];
-for(let i=0;i<34;i++){
+for(let i=0;i<90;i++){
   const x=(Math.random()-.5)*78,z=(Math.random()-.5)*78;
   if(Math.abs(x)<8&&z<-13&&z>-38)continue;
   if((x-27)**2+(z+21)**2<115)continue;
@@ -898,7 +898,7 @@ loadEnvironmentAsset(
   undergrowthSpots,{height:1.3,randomScale:.28,centerFootprint:true,shadow:false}
 );
 const fernSpots=[];
-for(let i=0;i<24;i++){
+for(let i=0;i<64;i++){
   const x=(Math.random()-.5)*76,z=(Math.random()-.5)*76;
   if(Math.abs(x)<7&&z<-13&&z>-38)continue;
   if((x-27)**2+(z+21)**2<105)continue;
