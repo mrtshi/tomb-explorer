@@ -99,68 +99,99 @@ for(let i=0;i<110;i++){
   scene.add(group);
 }
 
-// Ancient temple facade at the north end
+// Ancient temple facade and fully walkable entrance.
 const templeZ=-27;
-const facadeTrimMat=mat(0x817a61,.98,stoneTex);
-// Build the facade around a real opening instead of covering a solid wall.
-const entranceWidth=5.7;
-const entranceHeight=3.35;
-const wallDepth=2.2;
+const facadeTrimMat=mat(0x91866b,.94,stoneTex);
+const portalStone=mat(0x77745f,.96,stoneTex);
+const reliefMat=mat(0x454638,.98);
+const entranceWidth=5.4;
+const entranceFloor=.72;
+const entranceTop=4.62;
 const sideWidth=(24-entranceWidth)/2;
-box(-((entranceWidth+24)/4),3.4,templeZ,sideWidth,7,wallDepth,stoneMat);
-box(((entranceWidth+24)/4),3.4,templeZ,sideWidth,7,wallDepth,stoneMat);
-box(0,(entranceHeight+7)/2,templeZ,entranceWidth,7-entranceHeight,wallDepth,stoneMat);
-box(0,7.1,templeZ,27,1.1,3,darkStone);
-// Deep shadow and inner passage make the opening read as a walkable doorway.
-const entranceShadow=mat(0x080d0b,.98);
-box(0,1.62,templeZ-1.25,entranceWidth-.18,3.15,.16,entranceShadow,false);
-box(0,1.62,templeZ-3.0,entranceWidth-.35,3.0,3.4,entranceShadow,false);
-// Heavy carved jambs and lintel frame the entrance.
-for(const x of [-3.15,3.15]){
-  box(x,1.85,templeZ+1.28,.48,3.9,.62,darkStone);
-  box(x,3.85,templeZ+1.28,.72,.28,.78,facadeTrimMat);
-}
-box(0,3.55,templeZ+1.28,6.75,.48,.72,darkStone);
-box(0,3.82,templeZ+1.30,6.15,.12,.76,facadeTrimMat);
-for(let x=-10;x<=10;x+=4){
-  // Keep the central doorway completely clear.
-  if(Math.abs(x)<4)continue;
-  box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);
-  box(x,6.9,templeZ+1.4,1.5,.45,1.5,darkStone);
-}
-for(let i=0;i<8;i++){box(-8+i*2.3,7.8,templeZ,1.9,.45,2.8,stoneMat);}
 
-// Weathered stone detailing on the visible front face.
-const reliefMat=mat(0x514f3e,.98);
-for(const x of [-8.5,-5,-1.5,1.5,5,8.5]){
-  box(x,2.15,templeZ+1.115,.035,3.8,.035,reliefMat,false);
+// Main facade: two side wings and a header leave a full-height doorway.
+box(-7.35,3.5,templeZ,sideWidth,7,2.2,stoneMat);
+box(7.35,3.5,templeZ,sideWidth,7,2.2,stoneMat);
+box(0,(entranceTop+7)/2,templeZ,entranceWidth,7-entranceTop,2.2,stoneMat);
+box(0,7.1,templeZ,27,1.05,3,darkStone);
+box(0,6.52,templeZ+1.16,23.2,.18,.16,facadeTrimMat);
+
+// Monumental portal jambs and lintel.
+for(const x of [-2.86,2.86]){
+  box(x,2.78,templeZ+1.28,.52,4.12,.86,portalStone);
+  box(x,4.82,templeZ+1.30,.82,.30,1.02,facadeTrimMat);
+  box(x,.88,templeZ+1.30,.78,.30,1.02,facadeTrimMat);
+  box(x,2.85,templeZ+1.735,.16,2.55,.035,reliefMat,false);
 }
-box(0,6.25,templeZ+1.16,23.2,.16,.12,facadeTrimMat);
-// Lower facade trim is split so it does not cross the doorway.
-box(-7.1,1.05,templeZ+1.16,8.9,.22,.12,facadeTrimMat);
-box(7.1,1.05,templeZ+1.16,8.9,.22,.12,facadeTrimMat);
-for(const x of [-8.5,-3,3,8.5]){
-  box(x,4.8,templeZ+1.17,1.25,1.55,.10,facadeTrimMat,false);
-  box(x,4.8,templeZ+1.235,.88,1.20,.035,reliefMat,false);
-  box(x,4.8,templeZ+1.26,.60,.92,.035,stoneMat,false);
-  box(x,5.25,templeZ+1.285,.18,.38,.035,reliefMat,false);
-  box(x,4.55,templeZ+1.285,.18,.30,.035,reliefMat,false);
+box(0,4.76,templeZ+1.28,6.65,.52,.92,portalStone);
+box(0,5.08,templeZ+1.28,6.25,.12,.98,facadeTrimMat);
+box(0,5.42,templeZ+1.17,5.35,.12,.18,reliefMat,false);
+
+// Broad stone pilasters and recessed relief panels on the wings.
+for(const x of [-10,-7.4,7.4,10]){
+  box(x,3.35,templeZ+1.18,.72,6.45,.62,portalStone);
+  box(x,6.62,templeZ+1.18,1.08,.34,.86,facadeTrimMat);
+  box(x,.18,templeZ+1.18,1.08,.36,.86,facadeTrimMat);
 }
-for(let i=0;i<18;i++){
+for(const x of [-8.7,8.7]){
+  box(x,4.55,templeZ+1.20,1.30,1.62,.10,facadeTrimMat,false);
+  box(x,4.55,templeZ+1.27,.94,1.24,.035,reliefMat,false);
+  box(x,4.55,templeZ+1.30,.62,.90,.035,stoneMat,false);
+  box(x,5.02,templeZ+1.33,.18,.34,.035,reliefMat,false);
+  box(x,4.08,templeZ+1.33,.18,.34,.035,reliefMat,false);
+}
+
+// Dark passage, stone floor, side walls and a small inner chamber.
+box(0,entranceFloor-.09,templeZ-7.5,5.35,.18,15.2,darkStone);
+for(const x of [-2.78,2.78]){
+  box(x,2.78,templeZ-7.5,.34,4.15,15.2,darkStone);
+  for(let z=templeZ-2.5;z>=templeZ-12;z-=3.2){
+    box(x>0?x-.19:x+.19,2.9,z,.035,2.6,.04,facadeTrimMat,false);
+  }
+}
+box(0,4.88,templeZ-7.5,5.9,.28,15.2,darkStone);
+box(0,2.78,templeZ-15.1,5.9,4.15,.45,stoneMat);
+
+// Warm wall lamps reveal the corridor depth.
+const torchGlowMat=new THREE.MeshStandardMaterial({color:0xffb45b,emissive:0xff7a22,emissiveIntensity:2.2,roughness:.4});
+for(const z of [templeZ-3.2,templeZ-9.2]){
+  for(const x of [-2.42,2.42]){
+    box(x,2.25,z,.16,.72,.18,woodMat,false);
+    sphere(x,2.78,z,.16,.22,.16,torchGlowMat);
+    const glow=new THREE.PointLight(0xffa04a,2.2,7,2);
+    glow.position.set(x,2.85,z);scene.add(glow);
+  }
+}
+// Carved altar at the end of the inner chamber.
+box(0,1.02,templeZ-14.25,2.5,.55,.95,portalStone);
+box(0,1.38,templeZ-14.25,1.75,.18,.68,facadeTrimMat);
+sphere(0,2.02,templeZ-14.25,.42,.62,.42,torchGlowMat);
+
+// Staircase: eight shallow, evenly rising solid treads to the raised threshold.
+for(let i=0;i<8;i++){
+  const top=(i+1)*.09;
+  const z=-16.2-i*1.30;
+  box(0,top/2,z,9.4,top,1.36,stoneMat);
+  box(0,top+.035,z+.64,9.45,.07,.12,facadeTrimMat);
+}
+box(0,entranceFloor-.12,-26.48,8.2,.24,1.75,portalStone);
+box(0,entranceFloor-.025,-26.48,7.5,.05,1.62,facadeTrimMat);
+
+// Moss and chipped stone accents at the foot of the facade.
+for(let i=0;i<22;i++){
   const x=-11+Math.random()*22;
-  const patch=sphere(x,.15+Math.random()*.12,templeZ+1.17,.35+Math.random()*.65,.035,.08,mossMat);
+  const patch=sphere(x,.12+Math.random()*.08,templeZ+1.2,.28+Math.random()*.55,.025,.07,mossMat);
   patch.rotation.y=Math.random()*Math.PI;
 }
-// Stairway leading to the entrance. Each tread is a thin step;
- // only its elevation increases, so the staircase cannot fill the doorway.
-for(let i=0;i<9;i++){
-  const z=-16-i*1.25;
-  const rise=.27*i;
-  box(0,.15+rise,z,10,.3,1.35,stoneMat);
-}
-// Level landing just before the temple threshold.
-box(0,2.55,-27.15,8,.3,1.5,darkStone);
 
+// Smooth walkable height follows the shallow stair ramp and raised temple floor.
+function templeGroundHeight(x,z){
+  if(Math.abs(x)>4.9)return 0;
+  if(z>-15.5)return 0;
+  if(z>=-26.5)return THREE.MathUtils.clamp((-15.5-z)/11,0,1)*entranceFloor;
+  if(z>=-42.5)return entranceFloor;
+  return 0;
+}
 // Columns and broken ruins
 for(const [x,z,h] of [[-15,-12,7],[15,-12,8],[-17,7,5],[17,6,6],[-11,-34,5],[11,-34,6]]){
   cylinder(x,h/2-0.2,z,.85,1.05,h,stoneMat,8);
@@ -486,8 +517,9 @@ function updatePlayer(dt){
      else playCharacterAction('Idle',0.08);
    }
   velocityY-=19*dt;player.position.y+=velocityY*dt;
-  if(player.position.y<=0){
-    player.position.y=0;velocityY=0;onGround=true;
+  const groundY=templeGroundHeight(player.position.x,player.position.z);
+  if(player.position.y<=groundY){
+    player.position.y=groundY;velocityY=0;onGround=true;
     if(characterJumping){
       characterJumping=false;
       landingPulse=1;
@@ -498,8 +530,8 @@ function updatePlayer(dt){
   }
   player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
+  // Temple wings block side approaches, while the central portal stays open.
   if(player.position.z<-24&&Math.abs(player.position.x)>4.4)player.position.z=-24;
-  if(player.position.z<-20&&Math.abs(player.position.x)<3.1)player.position.z=-20;
   if(characterReady){
     characterMotion=moving?(running?'Run':'Walk'):'Idle';
     if(!characterJumping)playCharacterAction(characterMotion);
