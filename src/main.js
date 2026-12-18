@@ -922,7 +922,10 @@ characterLoader.load(
     const makeGearStrap=(points,radius=.018,material=gearLeather)=>{
       const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
       const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,radius,7,false),material);
-      mesh.castShadow=true;mesh.receiveShadow=true;gearGroup.add(mesh);return mesh;
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      // Tube vertices are authored in normalized character-local coordinates.
+      mesh.userData.rootSpaceGeometry=true;
+      gearGroup.add(mesh);return mesh;
     };
 
     // Cross-body shoulder harness and padded chest straps.
@@ -953,13 +956,27 @@ characterLoader.load(
     makeGearMesh(new THREE.BoxGeometry(.135,.035,.078),gearCanvasLight,0,1.225,.16);
     makeGearMesh(new THREE.CylinderGeometry(.026,.026,.012,16),gearMetal,.09,1.31,.145,Math.PI/2,0,0);
 
-    // Attach the outfit to the animated torso so it follows the character rather than the world.
+    // Rebase the outfit around the actual spine pivot before attaching it.
+    // Previously the group origin stayed at the character root (0,0,0); when the
+    // spine rotated, the whole outfit orbited around the feet and slid off the body.
     characterModel.add(gearGroup);
     characterModel.updateMatrixWorld(true);
-    const gearAnchor=characterModel.getObjectByName('Spine')||
-      characterModel.getObjectByName('Spine01')||
+    const gearAnchor=characterModel.getObjectByName('Spine01')||
+      characterModel.getObjectByName('Spine')||
       characterModel.getObjectByName('Spine02');
-    if(gearAnchor)gearAnchor.attach(gearGroup);
+    if(gearAnchor){
+      const anchorWorld=gearAnchor.getWorldPosition(new THREE.Vector3());
+      const anchorLocal=characterModel.worldToLocal(anchorWorld.clone());
+      for(const part of gearGroup.children){
+        if(part.userData.rootSpaceGeometry){
+          part.geometry.translate(-anchorLocal.x,-anchorLocal.y,-anchorLocal.z);
+        }else{
+          part.position.sub(anchorLocal);
+        }
+      }
+      gearGroup.position.copy(anchorLocal);
+      gearAnchor.attach(gearGroup);
+    }
 
     // Rugged leather field boots, with layered soles, ankle collars, toe caps and brass eyelets.
     const findBone=(part)=>{
