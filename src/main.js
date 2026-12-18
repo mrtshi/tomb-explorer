@@ -183,8 +183,34 @@ const mossTex=proceduralTexture('#344b2c','#82945a',19,512,'moss');
 const masonryTex=proceduralTexture('#625d4c','#b7a77f',31,512,'masonry');
 masonryTex.repeat.set(2.2,1.25);
 mossTex.repeat.set(2,2);
-const leafTex=proceduralTexture('#173a27','#6d9660',27,512,'leaf');
-leafTex.repeat.set(1,1);
+// Hand-authored leaf atlas: translucent green tissue, a raised midrib and fine branching veins.
+function makeLeafAtlas(){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  const grad=ctx.createLinearGradient(0,0,256,512);
+  grad.addColorStop(0,'#183b25');grad.addColorStop(.48,'#56834a');grad.addColorStop(1,'#9aac61');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,256,512);
+  ctx.save();ctx.translate(128,256);
+  ctx.beginPath();ctx.moveTo(0,-244);
+  ctx.bezierCurveTo(112,-150,122,88,0,244);
+  ctx.bezierCurveTo(-122,88,-112,-150,0,-244);ctx.closePath();
+  ctx.clip();
+  const tissue=ctx.createLinearGradient(-120,0,120,0);
+  tissue.addColorStop(0,'#244c2c');tissue.addColorStop(.5,'#80a75a');tissue.addColorStop(1,'#315e32');
+  ctx.fillStyle=tissue;ctx.fillRect(-128,-250,256,500);
+  ctx.strokeStyle='rgba(198,211,132,.68)';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(0,-240);ctx.quadraticCurveTo(10,0,0,240);ctx.stroke();
+  for(let i=0;i<19;i++){
+    const y=-205+i*21, side=i%2?1:-1;
+    const span=(1-Math.abs(y)/250)*94;
+    ctx.strokeStyle='rgba(193,211,139,'+(.18+Math.random()*.28)+')';ctx.lineWidth=1+Math.random()*1.2;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.quadraticCurveTo(side*span*.42,y+8,side*span,y+24);ctx.stroke();
+  }
+  ctx.restore();
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.anisotropy=12;return tex;
+}
+const leafTex=makeLeafAtlas();
 const waterTex=proceduralTexture('#245c61','#a6d7ca',39,512,'water');
 waterTex.repeat.set(3,3);
 const mat=(color,roughness=1,map=null,bumpScale=.075)=>{
@@ -946,6 +972,26 @@ for(let i=0;i<28;i++){
  rock(Math.cos(a)*r,0,Math.sin(a)*r,1.5+Math.random()*2,1+Math.random()*1.8,1.4+Math.random()*2,darkStone);
 }
 
+// Scattered fractured stones, gravel fans and damp rock clusters make the forest floor less uniform.
+const screeMatA=new THREE.MeshStandardMaterial({color:0x777567,roughness:.98});
+const screeMatB=new THREE.MeshStandardMaterial({color:0x4d5148,roughness:1});
+for(let i=0;i<180;i++){
+  const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
+  if(Math.abs(x)<7&&z<-13&&z>-44)continue;
+  if((x-27)**2+(z+21)**2<105)continue;
+  if(Math.abs(x+24)<5.5&&z>-25&&z<9)continue;
+  const size=.09+Math.random()*.42;
+  const pebble=rock(x,.015,z,size*(.8+Math.random()),size*.35,size*(.65+Math.random()),Math.random()>.5?naturalRockMat:darkRockMat);
+  pebble.rotation.z+=(Math.random()-.5)*.4;
+}
+// Scattered damp moss pads tuck into the seams between stones and exposed roots.
+for(let i=0;i<56;i++){
+  const x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;
+  if(Math.abs(x)<7&&z<-13&&z>-44)continue;
+  const pad=sphere(x,.025,z,.24+Math.random()*.58,.025,.18+Math.random()*.38,mossMat);
+  pad.rotation.y=Math.random()*Math.PI;
+}
+
 // A ravine and a narrow fallen-log crossing on the left
 box(-24,-.15,-8,7,.7,32,darkStone);
 box(-24,.65,-8,1.2,.5,15,woodMat);
@@ -984,6 +1030,14 @@ const fallX=31.5, fallZ=-22.0, cliffFaceZ=-23.55, fallTop=12.2, fallHeight=12.35
 rock(fallX,0,cliffFaceZ+.1,8.8,15.2,4.4,darkRockMat);
 rock(fallX-5.0,.1,cliffFaceZ+.35,4.2,10.8,4.0,naturalRockMat);
 rock(fallX+5.0,.15,cliffFaceZ+.3,4.4,11.6,4.2,naturalRockMat);
+// Damp moss clings to the shaded cliff face in broken, irregular colonies.
+for(let i=0;i<72;i++){
+  const x=fallX-7.1+Math.random()*14.2;
+  const y=.35+Math.random()*10.4;
+  const patch=sphere(x,y,cliffFaceZ-2.08,.18+Math.random()*.72,.035+Math.random()*.11,.045,mossMat);
+  patch.rotation.z=(Math.random()-.5)*.35;
+  patch.rotation.y=(Math.random()-.5)*.3;
+}
 // Angular shoulders and lower talus break the silhouette and anchor the cliff to the ground.
 for(let i=0;i<13;i++){
   const side=i%2?1:-1, row=Math.floor(i/2);
