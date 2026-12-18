@@ -277,7 +277,15 @@ characterLoader.load(
 
     // The model's front faces local +Z, so the backpack sits behind it on -Z.
     packGroup.position.set(0,1.13,-.145);
-    characterModel.add(packGroup);
+    // Attach the backpack to the animated upper-spine bone so it follows torso motion.
+    // Object3D.attach preserves its current world transform, keeping the pack in the same place.
+    characterModel.updateMatrixWorld(true);
+    const backpackAnchor =
+      characterModel.getObjectByName('Spine01') ||
+      characterModel.getObjectByName('Spine02') ||
+      characterModel.getObjectByName('Spine');
+    if(backpackAnchor) backpackAnchor.attach(packGroup);
+    else characterModel.add(packGroup);
 
     characterModel.traverse((node)=>{
       if(node.isMesh){
