@@ -988,7 +988,7 @@ for(let i=0;i<8;i++)cylinder(-24,.95,-15+i*2,.06,.06,1.1,woodMat,5).rotation.z=M
 
 // Waterfall pool on the right
 const waterBump=waterTex.clone();waterBump.colorSpace=THREE.NoColorSpace;waterBump.needsUpdate=true;
-const waterMat=new THREE.MeshStandardMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.075,metalness:.22,roughness:.19,transparent:true,opacity:.94});
+const waterMat=new THREE.MeshPhysicalMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.075,metalness:.035,roughness:.14,clearcoat:1,clearcoatRoughness:.075,ior:1.333,envMapIntensity:1.25,transparent:true,opacity:.94});
 const waterWaveClock={value:0};
 waterMat.onBeforeCompile=(shader)=>{
   shader.uniforms.uWaterTime=waterWaveClock;
