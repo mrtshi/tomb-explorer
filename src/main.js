@@ -32,6 +32,24 @@ for(let i=0;i<34;i++){
   cloud.addColorStop(1,'rgba(211,225,211,0)');
   skyCtx.fillStyle=cloud;skyCtx.beginPath();skyCtx.ellipse(x,y,w,h,0,0,Math.PI*2);skyCtx.fill();
 }
+// A real solar disc and a broad atmospheric halo give the sky a readable light source.
+const sunHalo=skyCtx.createRadialGradient(790,112,5,790,112,92);
+sunHalo.addColorStop(0,'rgba(255,247,211,.92)');
+sunHalo.addColorStop(.16,'rgba(255,224,157,.48)');
+sunHalo.addColorStop(.48,'rgba(255,208,139,.16)');
+sunHalo.addColorStop(1,'rgba(255,208,139,0)');
+skyCtx.fillStyle=sunHalo;skyCtx.fillRect(690,12,200,200);
+const sunDisc=skyCtx.createRadialGradient(790,112,2,790,112,22);
+sunDisc.addColorStop(0,'#fffdf0');sunDisc.addColorStop(.55,'#fff0c8');sunDisc.addColorStop(1,'rgba(255,220,164,.12)');
+skyCtx.fillStyle=sunDisc;skyCtx.beginPath();skyCtx.arc(790,112,22,0,Math.PI*2);skyCtx.fill();
+// Broken high cloud wisps catch the sun rather than forming uniform painted bands.
+skyCtx.save();skyCtx.filter='blur(9px)';
+for(let i=0;i<13;i++){
+  const x=80+i*77,y=88+(i*47)%115;
+  skyCtx.strokeStyle='rgba(238,239,216,.12)';skyCtx.lineWidth=5+(i%4)*3;
+  skyCtx.beginPath();skyCtx.moveTo(x,y);skyCtx.bezierCurveTo(x+32,y-13,x+65,y+11,x+102,y-4);skyCtx.stroke();
+}
+skyCtx.restore();
 skyCtx.restore();
 const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.colorSpace=THREE.SRGBColorSpace;
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),new THREE.MeshBasicMaterial({map:skyTexture,side:THREE.BackSide,depthWrite:false,fog:false}));
@@ -577,8 +595,32 @@ const canopyGeometry=new THREE.IcosahedronGeometry(1,2);
   canopyGeometry.computeVertexNormals();
 }
 
-// Jungle trees: trunks, layered canopy and hanging vines
+// Jungle trees: layered crowns, exposed roots, branching limbs and instanced leaf detail.
 const foliageCanopies=[];
+const foliageLeafGeometry=new THREE.SphereGeometry(1,8,6);
+const foliageLeafMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88,side:THREE.DoubleSide});
+const foliageLeafCapacity=3200;
+const foliageLeafInstances=new THREE.InstancedMesh(foliageLeafGeometry,foliageLeafMaterial,foliageLeafCapacity);
+foliageLeafInstances.castShadow=false;foliageLeafInstances.receiveShadow=true;
+const foliageLeafDummy=new THREE.Object3D();
+let foliageLeafCount=0;
+const foliageLeafColors=[new THREE.Color(0x244d2d),new THREE.Color(0x35683a),new THREE.Color(0x527c43),new THREE.Color(0x71864b)];
+function addCanopyLeaves(crown,s){
+  for(let j=0;j<8&&foliageLeafCount<foliageLeafCapacity;j++){
+    const a=Math.random()*Math.PI*2;
+    foliageLeafDummy.position.set(
+      crown.position.x+Math.cos(a)*(.48+Math.random()*.72)*s,
+      crown.position.y+(.05+Math.random()*.48)*s,
+      crown.position.z+Math.sin(a)*(.48+Math.random()*.72)*s
+    );
+    foliageLeafDummy.rotation.set((Math.random()-.5)*.9,a,(Math.random()-.5)*.8);
+    foliageLeafDummy.scale.set((.09+Math.random()*.055)*s,(.28+Math.random()*.25)*s,.035*s);
+    foliageLeafDummy.updateMatrix();
+    foliageLeafInstances.setMatrixAt(foliageLeafCount,foliageLeafDummy.matrix);
+    foliageLeafInstances.setColorAt(foliageLeafCount,foliageLeafColors[Math.floor(Math.random()*foliageLeafColors.length)]);
+    foliageLeafCount++;
+  }
+}
 function randPhase(){return Math.random()*Math.PI*2;}
 function tree(x,z,s=1){
   const trunk=cylinder(x,3.5*s,z,.38*s,.58*s,7*s,woodMat,16);trunk.castShadow=true;
@@ -610,6 +652,7 @@ function tree(x,z,s=1){
     crown.scale.set(1.35*s,.78*s,1.25*s);
     crown.rotation.set((Math.random()-.5)*.12,a,(Math.random()-.5)*.12);
     crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
+    addCanopyLeaves(crown,s);
     foliageCanopies.push({mesh:crown,phase:randPhase(),baseX:crown.rotation.x,baseZ:crown.rotation.z});
   }
   // Hanging lianas
@@ -624,6 +667,10 @@ for(let i=0;i<30;i++){
   if(Math.abs(x)<13&&z<5&&z>-32)continue;
   tree(x,z,.7+Math.random()*.8);
 }
+foliageLeafInstances.count=foliageLeafCount;
+foliageLeafInstances.instanceMatrix.needsUpdate=true;
+if(foliageLeafInstances.instanceColor)foliageLeafInstances.instanceColor.needsUpdate=true;
+scene.add(foliageLeafInstances);
 
 // Weathered, asymmetrical boulders with a grounded silhouette.
 for(let i=0;i<28;i++){
@@ -638,8 +685,19 @@ for(let i=0;i<8;i++)cylinder(-24,.95,-15+i*2,.06,.06,1.1,woodMat,5).rotation.z=M
 
 // Waterfall pool on the right
 const waterBump=waterTex.clone();waterBump.colorSpace=THREE.NoColorSpace;waterBump.needsUpdate=true;
-const waterMat=new THREE.MeshStandardMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.055,metalness:.16,roughness:.24,transparent:true,opacity:.88});
-const water=new THREE.Mesh(new THREE.CircleGeometry(8,48),waterMat);water.rotation.x=-Math.PI/2;water.position.set(27,-.02,-21);scene.add(water);
+const waterMat=new THREE.MeshStandardMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.075,metalness:.22,roughness:.19,transparent:true,opacity:.94});
+const waterWaveClock={value:0};
+waterMat.onBeforeCompile=(shader)=>{
+  shader.uniforms.uWaterTime=waterWaveClock;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uWaterTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+float waveA=sin(position.x*1.7+uWaterTime*1.35)*.045;
+float waveB=cos(position.y*2.1-uWaterTime*1.05)*.032;
+transformed.z+=waveA+waveB;`);
+};
+waterMat.customProgramCacheKey=()=>'tomb-water-surface-v2';
+const waterGeometry=new THREE.CircleGeometry(8,96);
+const water=new THREE.Mesh(waterGeometry,waterMat);water.rotation.x=-Math.PI/2;water.position.set(27,-.02,-21);water.receiveShadow=true;scene.add(water);
 // Dark, irregular shoreline stones and wet moss soften the geometric pool edge.
 for(let i=0;i<34;i++){
   const a=i/34*Math.PI*2,r=7.7+Math.random()*.8;
@@ -651,8 +709,25 @@ for(let i=0;i<18;i++){
   const patch=sphere(27+Math.cos(a)*r,.018,-21+Math.sin(a)*r,.25+Math.random()*.45,.025,.16,mossMat);
   patch.rotation.y=a;
 }
-const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:waterTex,transparent:true,opacity:.58,roughness:.25});
-const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
+const fallTex=waterTex.clone();fallTex.repeat.set(1.5,5);fallTex.needsUpdate=true;
+const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:fallTex,transparent:true,opacity:.66,roughness:.2,metalness:.08,side:THREE.DoubleSide,depthWrite:false});
+const waterfallClock={value:0};
+fallMat.onBeforeCompile=(shader)=>{
+  shader.uniforms.uFallTime=waterfallClock;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uFallTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+transformed.x+=sin(uv.y*13.0+uFallTime*2.4)*.045;
+transformed.z+=cos(uv.y*9.0-uFallTime*1.8)*.025;`);
+};
+fallMat.customProgramCacheKey=()=>'tomb-waterfall-v2';
+const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14,12,32),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
+// Fine foam at the foot of the fall, broken into small irregular highlights.
+const foamMat=new THREE.MeshBasicMaterial({color:0xc5e6d8,transparent:true,opacity:.25,depthWrite:false});
+for(let i=0;i<18;i++){
+  const foam=new THREE.Mesh(new THREE.CircleGeometry(.12+Math.random()*.28,9),foamMat);
+  foam.rotation.x=-Math.PI/2;foam.position.set(35+(Math.random()-.5)*6,.035,-22+(Math.random()-.5)*1.1);
+  scene.add(foam);
+}
 
 
 // Subtle jungle atmosphere: drifting motes and fireflies, kept lightweight.
@@ -1166,6 +1241,9 @@ function animate(){
  }
  waterTex.offset.x=(clock.elapsedTime*.012)%1;waterTex.offset.y=(clock.elapsedTime*.006)%1;
  waterBump.offset.x=waterTex.offset.x;waterBump.offset.y=waterTex.offset.y;
+ waterWaveClock.value=clock.elapsedTime;
+ waterfallClock.value=clock.elapsedTime;
+ fallTex.offset.y=(clock.elapsedTime*.34)%1;
  waterfall.position.x=35+Math.sin(clock.elapsedTime*.65)*.035;
  for(let i=0;i<moteCount;i++){
    const base=moteBase[i],phase=motePhase[i];
