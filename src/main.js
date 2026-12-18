@@ -154,7 +154,9 @@ for(let i=0;i<110;i++){
 const templeZ=-27;
 const facadeTrimMat=mat(0x91866b,.94,stoneTex);
 const portalStone=mat(0x77745f,.96,stoneTex);
-const reliefMat=mat(0x454638,.98);
+const reliefMat=mat(0x454638,.98,stoneTex,.08);
+const bronzeMat=mat(0x80653a,.48);
+const wornStoneMat=mat(0x8c8062,.98,stoneTex,.12);
 const entranceWidth=5.4;
 const entranceFloor=.72;
 const entranceTop=4.62;
@@ -190,6 +192,48 @@ for(const x of [-8.7,8.7]){
   box(x,4.55,templeZ+1.30,.62,.90,.035,stoneMat,false);
   box(x,5.02,templeZ+1.33,.18,.34,.035,reliefMat,false);
   box(x,4.08,templeZ+1.33,.18,.34,.035,reliefMat,false);
+}
+
+// Weathered masonry courses and hand-cut corner blocks.
+for(const y of [1.18,3.05,5.35]){
+  for(const side of [-1,1]){
+    box(side*7.35,y,templeZ+1.13,10.7,.075,.075,wornStoneMat,false);
+  }
+}
+for(const side of [-1,1]){
+  for(let row=0;row<4;row++){
+    for(let col=0;col<2;col++){
+      const x=side*(10.65+col*.72);
+      const y=.72+row*1.42;
+      box(x,y,templeZ+1.22,.62,1.22,.18,(row+col)%2?wornStoneMat:portalStone);
+    }
+  }
+}
+// Ancient solar seal above the lintel, with radial rays and a worn bronze core.
+const seal=cylinder(0,5.92,templeZ+1.34,.62,.62,.09,bronzeMat,32);
+seal.rotation.x=Math.PI/2;
+const sealCore=cylinder(0,5.92,templeZ+1.405,.30,.30,.035,reliefMat,24);
+sealCore.rotation.x=Math.PI/2;
+const sealRing=cylinder(0,5.92,templeZ+1.39,.48,.48,.035,wornStoneMat,32);
+sealRing.rotation.x=Math.PI/2;
+for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  const ray=box(Math.sin(a)*.84,5.92+Math.cos(a)*.84,templeZ+1.36,.09,.34,.055,bronzeMat,false);
+  ray.rotation.z=-a;
+}
+// Shallow carved glyphs flank the doorway.
+for(const side of [-1,1]){
+  for(let i=0;i<5;i++){
+    const y=1.55+i*.62;
+    const glyph=box(side*3.72,y,templeZ+1.145,.20,.075,.045,bronzeMat,false);
+    glyph.rotation.z=side*.22;
+  }
+}
+// Low retaining cheeks frame the staircase without narrowing the walking lane.
+for(const side of [-1,1]){
+  box(side*5.05,.30,-21.0,.42,.60,11.6,portalStone);
+  box(side*5.05,.63,-21.0,.58,.12,11.8,wornStoneMat);
+  for(let i=0;i<5;i++)box(side*5.05,.72,-16.6-i*1.75,.48,.055,.72,facadeTrimMat,false);
 }
 
 // Dark passage, stone floor, side walls and a small inner chamber.
