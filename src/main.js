@@ -122,7 +122,12 @@ for(const x of [-3.15,3.15]){
 }
 box(0,3.55,templeZ+1.28,6.75,.48,.72,darkStone);
 box(0,3.82,templeZ+1.30,6.15,.12,.76,facadeTrimMat);
-for(let x=-10;x<=10;x+=4){box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);box(x,6.9,templeZ+1.4,1.5,.45,1.5,darkStone);}
+for(let x=-10;x<=10;x+=4){
+  // Keep the central doorway completely clear.
+  if(Math.abs(x)<4)continue;
+  box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);
+  box(x,6.9,templeZ+1.4,1.5,.45,1.5,darkStone);
+}
 for(let i=0;i<8;i++){box(-8+i*2.3,7.8,templeZ,1.9,.45,2.8,stoneMat);}
 
 // Weathered stone detailing on the visible front face.
@@ -131,7 +136,9 @@ for(const x of [-8.5,-5,-1.5,1.5,5,8.5]){
   box(x,2.15,templeZ+1.115,.035,3.8,.035,reliefMat,false);
 }
 box(0,6.25,templeZ+1.16,23.2,.16,.12,facadeTrimMat);
-box(0,1.05,templeZ+1.16,23.2,.22,.12,facadeTrimMat);
+// Lower facade trim is split so it does not cross the doorway.
+box(-7.1,1.05,templeZ+1.16,8.9,.22,.12,facadeTrimMat);
+box(7.1,1.05,templeZ+1.16,8.9,.22,.12,facadeTrimMat);
 for(const x of [-8.5,-3,3,8.5]){
   box(x,4.8,templeZ+1.17,1.25,1.55,.10,facadeTrimMat,false);
   box(x,4.8,templeZ+1.235,.88,1.20,.035,reliefMat,false);
