@@ -296,7 +296,7 @@ const grassGeo=new THREE.BufferGeometry();
 grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(grassVerts,3));
 grassGeo.setIndex(grassIndices);
 grassGeo.computeVertexNormals();
-const grassCount=4200;
+const grassCount=7600;
 const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,grassCount);
 grassInstances.frustumCulled=false;
 const grassDummy=new THREE.Object3D();
@@ -1020,9 +1020,31 @@ transformed.x+=sin(uv.y*11.0+uFallTime*2.1)*.055;
 transformed.z+=cos(uv.y*7.0-uFallTime*1.65)*.035;`);
 };
 fallMat.customProgramCacheKey=()=>'tomb-waterfall-rock-fed-v3';
-const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(5.8,fallHeight,20,48),fallMat);
+const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(6.4,fallHeight,28,72),fallMat);
 waterfall.position.set(fallX,fallTop-fallHeight/2,fallZ);
 scene.add(waterfall);
+// A second broken inner sheet creates depth and overlapping curtains of falling water.
+const innerFallTexture=fallTexture.clone();
+innerFallTexture.repeat.set(1.8,2.6);
+innerFallTexture.needsUpdate=true;
+const innerFallMat=fallMat.clone();
+innerFallMat.map=innerFallTexture;
+innerFallMat.opacity=.42;
+innerFallMat.color.set(0xc9eee8);
+const innerWaterfall=new THREE.Mesh(new THREE.PlaneGeometry(3.6,fallHeight*.94,20,64),innerFallMat);
+innerWaterfall.position.set(fallX+.18,fallTop-fallHeight/2,fallZ-.075);
+scene.add(innerWaterfall);
+// Narrow fast rivulets break the curtain into uneven streams instead of a flat panel.
+const rivuletMaterials=[];
+for(let i=0;i<7;i++){
+  const tex=fallTexture.clone();tex.repeat.set(.32,2.8+i*.18);tex.offset.x=Math.random();tex.needsUpdate=true;
+  const mat=new THREE.MeshBasicMaterial({color:0xbce7e0,map:tex,transparent:true,opacity:.26+Math.random()*.18,side:THREE.DoubleSide,depthWrite:false});
+  rivuletMaterials.push(mat);
+  const width=.12+Math.random()*.28;
+  const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(width,fallHeight*(.62+Math.random()*.3),2,48),mat);
+  ribbon.position.set(fallX+(Math.random()-.5)*5.4,fallTop-fallHeight*.49,fallZ-.13-Math.random()*.035);
+  scene.add(ribbon);
+}
 // A few thinner rivulets cling to the cliff edges rather than floating beside it.
 for(const side of [-1,1]){
   const rivulet=new THREE.Mesh(new THREE.PlaneGeometry(.45+Math.random()*.35,fallHeight*.62,3,24),fallMat);
@@ -1037,14 +1059,16 @@ for(let i=0;i<42;i++){
   foam.position.set(fallX+(Math.random()-.5)*5.2,.045+Math.random()*.035,fallZ+.15+(Math.random()-.5)*1.0);
   scene.add(foam);
 }
-const sprayCount=90;
+// Droplets travel down the full height of the cascade under gravity, then recycle at the lip.
+const sprayCount=320;
 const sprayPositions=new Float32Array(sprayCount*3);
 const sprayBase=[];
 for(let i=0;i<sprayCount;i++){
-  const x=fallX+(Math.random()-.5)*4.8;
-  const y=.2+Math.random()*1.5;
-  const z=fallZ+.2+(Math.random()-.5)*1.5;
-  sprayPositions.set([x,y,z],i*3);sprayBase.push([x,y,z,Math.random()*Math.PI*2]);
+  const x=fallX+(Math.random()-.5)*5.8;
+  const z=fallZ-.10+(Math.random()-.5)*.24;
+  const phase=Math.random()*fallHeight;
+  sprayPositions.set([x,fallTop-phase,z],i*3);
+  sprayBase.push([x,z,phase,Math.random()*Math.PI*2]);
 }
 const sprayGeometry=new THREE.BufferGeometry();
 sprayGeometry.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));
@@ -1587,14 +1611,16 @@ function animate(){
  fallTexture.offset.y=(clock.elapsedTime*.34)%1;
  waterfall.position.x=fallX+Math.sin(clock.elapsedTime*.65)*.012;
  for(let i=0;i<sprayCount;i++){
-   const [x,y,z,phase]=sprayBase[i];
-   const t=(clock.elapsedTime*.8+phase)%(Math.PI*2);
-   sprayPositions[i*3]=x+Math.sin(t*1.7)*.24;
-   sprayPositions[i*3+1]=y+Math.abs(Math.sin(t))* .55;
-   sprayPositions[i*3+2]=z+Math.cos(t*1.3)*.18;
+   const [x,z,phase,wobble]=sprayBase[i];
+   const travel=(clock.elapsedTime*5.2+phase)%fallHeight;
+   sprayPositions[i*3]=x+Math.sin(clock.elapsedTime*2.1+wobble)*(.08+travel*.012);
+   sprayPositions[i*3+1]=fallTop-travel;
+   sprayPositions[i*3+2]=z+Math.cos(clock.elapsedTime*1.7+wobble)*.06;
  }
  sprayGeometry.attributes.position.needsUpdate=true;
- fallTexture.offset.y=(clock.elapsedTime*.22)%1;
+ fallTexture.offset.y=(clock.elapsedTime*.72)%1;
+ innerFallTexture.offset.y=(clock.elapsedTime*.94)%1;
+ for(let i=0;i<rivuletMaterials.length;i++)rivuletMaterials[i].map.offset.y=(clock.elapsedTime*(.78+i*.045))%1;
  for(let i=0;i<moteCount;i++){
    const base=moteBase[i],phase=motePhase[i];
    motePositions[i*3]=base[0]+Math.sin(clock.elapsedTime*.22+phase)*.22;
