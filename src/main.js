@@ -311,9 +311,35 @@ characterLoader.load(
       else if(key.includes('jump start')&&!characterActions.JumpStart)characterActions.JumpStart=action;
       else if((key.includes('jump air')||key.includes('jump_air'))&&!characterActions.JumpAir)characterActions.JumpAir=action;
     }
+    function playJumpAir(){
+      const air=characterActions.JumpAir;
+      const idle=characterActions.Idle;
+      if(!air)return;
+      if(activeCharacterAction&&activeCharacterAction!==air)activeCharacterAction.fadeOut(0.12);
+      // Blend a little of the relaxed idle pose into the airborne clip,
+      // reducing the overly wide arm spread without changing walk/run/idle.
+      if(idle&&idle!==air){
+        idle.reset();
+        idle.enabled=true;
+        idle.setLoop(THREE.LoopRepeat,Infinity);
+        idle.setEffectiveTimeScale(1);
+        idle.setEffectiveWeight(0.28);
+        idle.fadeIn(0.12);
+        idle.play();
+      }
+      air.reset();
+      air.enabled=true;
+      air.setLoop(THREE.LoopRepeat,Infinity);
+      air.clampWhenFinished=false;
+      air.setEffectiveTimeScale(1.25);
+      air.setEffectiveWeight(0.72);
+      air.fadeIn(0.12);
+      air.play();
+      activeCharacterAction=air;
+    }
     characterMixer.addEventListener('finished',(event)=>{
       if(event.action===characterActions.JumpStart&&characterJumping&&characterActions.JumpAir){
-        playCharacterAction('JumpAir',0.10,THREE.LoopRepeat,1.25);
+        playJumpAir();
       }
     });
     characterReady=true;
