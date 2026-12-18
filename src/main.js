@@ -417,6 +417,72 @@ function rock(x,y,z,sx,sy,sz,material=naturalRockMat){
   return mesh;
 }
 
+// A continuous geological boundary replaces the flat, open edge of the test arena.
+// Four eroded escarpments create a real jungle basin with layered silhouettes.
+function buildEscarpment(edge,seed){
+  const segments=88,rows=18,vertices=[],uvs=[],indices=[];
+  let state=seed>>>0;
+  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  const top=[];
+  for(let i=0;i<=segments;i++){
+    const u=i/segments;
+    top.push(13.5+Math.sin(u* Math.PI*3.1+seed)*2.7+
+      Math.sin(u*Math.PI*8.4+seed*.37)*1.05+
+      Math.sin(u*Math.PI*19+seed*.13)*.38+(rand()-.5)*.65);
+  }
+  for(let j=0;j<=rows;j++){
+    const v=j/rows;
+    for(let i=0;i<=segments;i++){
+      const u=i/segments;
+      const along=-50+u*100;
+      const y=-1.35+v*(top[i]+1.35);
+      const broad=Math.sin(u*31+seed)*.38+Math.cos(v*17+seed)*.22;
+      const strata=Math.sin(u*115+v*21+seed)*.11+Math.cos(u*73-v*34)*.09;
+      const inset=(1-v)*.15;
+      const depth=broad+strata+inset;
+      if(edge==='north')vertices.push(along,y,-49+depth);
+      else if(edge==='south')vertices.push(along,y,49-depth);
+      else if(edge==='west')vertices.push(-49+depth,y,along);
+      else vertices.push(49-depth,y,along);
+      uvs.push(u*5,v*1.7);
+      if(i<segments&&j<rows){
+        const a=j*(segments+1)+i,b=a+1,c=a+segments+1,d=c+1;
+        if((i+j)%2){indices.push(a,c,b,b,c,d);}else{indices.push(a,c,d,a,d,b);}
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material=naturalRockMat.clone();
+  material.side=THREE.DoubleSide;
+  material.roughness=.96;
+  material.envMapIntensity=.42;
+  const escarpment=new THREE.Mesh(geometry,material);
+  escarpment.receiveShadow=true;
+  escarpment.castShadow=true;
+  scene.add(escarpment);
+
+  // Broken talus and massive angular buttresses visually anchor the cliff face.
+  for(let i=0;i<18;i++){
+    const along=-46+i*5.4+(rand()-.5)*2.1;
+    const scale=1.7+rand()*2.7;
+    const height=2.2+rand()*4.8;
+    let x=along,z=0,sx=scale,sz=scale*(.7+rand()*.65);
+    if(edge==='north')z=-48.1;
+    else if(edge==='south')z=48.1;
+    else if(edge==='west'){x=-48.1;z=along;sx=sz;sz=scale;}
+    else{x=48.1;z=along;sx=sz;sz=scale;}
+    rock(x,-.18,z,sx,height,sz,rand()>.72?darkRockMat:naturalRockMat);
+  }
+}
+buildEscarpment('north',17);
+buildEscarpment('south',29);
+buildEscarpment('west',43);
+buildEscarpment('east',61);
+
 // Ancient temple facade and fully walkable entrance.
 const templeZ=-27;
 const facadeTrimMat=mat(0x91866b,.94,masonryTex,.14);
