@@ -973,16 +973,27 @@ for(let i=0;i<28;i++){
 }
 
 // Scattered fractured stones, gravel fans and damp rock clusters make the forest floor less uniform.
-const screeMatA=new THREE.MeshStandardMaterial({color:0x777567,roughness:.98});
-const screeMatB=new THREE.MeshStandardMaterial({color:0x4d5148,roughness:1});
-for(let i=0;i<180;i++){
-  const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
-  if(Math.abs(x)<7&&z<-13&&z>-44)continue;
-  if((x-27)**2+(z+21)**2<105)continue;
-  if(Math.abs(x+24)<5.5&&z>-25&&z<9)continue;
-  const size=.09+Math.random()*.42;
-  const pebble=rock(x,.015,z,size*(.8+Math.random()),size*.35,size*(.65+Math.random()),Math.random()>.5?naturalRockMat:darkRockMat);
-  pebble.rotation.z+=(Math.random()-.5)*.4;
+for(let shape=0;shape<3;shape++){
+  const scree=new THREE.InstancedMesh(rockGeometries[shape],shape===1?darkRockMat:naturalRockMat,60);
+  scree.frustumCulled=false;
+  const dummy=new THREE.Object3D();
+  let count=0;
+  for(let i=0;i<60;i++){
+    const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
+    if(Math.abs(x)<7&&z<-13&&z>-44)continue;
+    if((x-27)**2+(z+21)**2<105)continue;
+    if(Math.abs(x+24)<5.5&&z>-25&&z<9)continue;
+    const size=.09+Math.random()*.42;
+    dummy.position.set(x,.015+size*.2,z);
+    dummy.rotation.set(Math.random()*.25,Math.random()*Math.PI*2,(Math.random()-.5)*.3);
+    dummy.scale.set(size*(.8+Math.random()),size*(.3+Math.random()*.4),size*(.65+Math.random()));
+    dummy.updateMatrix();scree.setMatrixAt(count,dummy.matrix);
+    scree.setColorAt(count,new THREE.Color().setHSL(.12+Math.random()*.08,.08+Math.random()*.13,.27+Math.random()*.28));
+    count++;
+  }
+  scree.count=count;scree.instanceMatrix.needsUpdate=true;
+  if(scree.instanceColor)scree.instanceColor.needsUpdate=true;
+  scree.castShadow=true;scree.receiveShadow=true;scene.add(scree);
 }
 // Scattered damp moss pads tuck into the seams between stones and exposed roots.
 for(let i=0;i<56;i++){
