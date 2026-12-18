@@ -101,10 +101,26 @@ for(let i=0;i<110;i++){
 
 // Ancient temple facade at the north end
 const templeZ=-27;
-box(0,3.4,templeZ,24,7,2.2,stoneMat);
+// Build the facade around a real opening instead of covering a solid wall.
+const entranceWidth=5.7;
+const entranceHeight=3.35;
+const wallDepth=2.2;
+const sideWidth=(24-entranceWidth)/2;
+box(-((entranceWidth+24)/4),3.4,templeZ,sideWidth,7,wallDepth,stoneMat);
+box(((entranceWidth+24)/4),3.4,templeZ,sideWidth,7,wallDepth,stoneMat);
+box(0,(entranceHeight+7)/2,templeZ,entranceWidth,7-entranceHeight,wallDepth,stoneMat);
 box(0,7.1,templeZ,27,1.1,3,darkStone);
-box(0,1.7,templeZ+1.25,8,3.8,.8,darkStone);
-box(0,1.7,templeZ+1.72,5.7,3.2,.2,mat(0x101b18));
+// Deep shadow and inner passage make the opening read as a walkable doorway.
+const entranceShadow=mat(0x080d0b,.98);
+box(0,1.62,templeZ-1.25,entranceWidth-.18,3.15,.16,entranceShadow,false);
+box(0,1.62,templeZ-3.0,entranceWidth-.35,3.0,3.4,entranceShadow,false);
+// Heavy carved jambs and lintel frame the entrance.
+for(const x of [-3.15,3.15]){
+  box(x,1.85,templeZ+1.28,.48,3.9,.62,darkStone);
+  box(x,3.85,templeZ+1.28,.72,.28,.78,facadeTrimMat);
+}
+box(0,3.55,templeZ+1.28,6.75,.48,.72,darkStone);
+box(0,3.82,templeZ+1.30,6.15,.12,.76,facadeTrimMat);
 for(let x=-10;x<=10;x+=4){box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);box(x,6.9,templeZ+1.4,1.5,.45,1.5,darkStone);}
 for(let i=0;i<8;i++){box(-8+i*2.3,7.8,templeZ,1.9,.45,2.8,stoneMat);}
 
