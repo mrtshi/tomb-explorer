@@ -101,6 +101,7 @@ for(let i=0;i<110;i++){
 
 // Ancient temple facade at the north end
 const templeZ=-27;
+const facadeTrimMat=mat(0x817a61,.98,stoneTex);
 // Build the facade around a real opening instead of covering a solid wall.
 const entranceWidth=5.7;
 const entranceHeight=3.35;
@@ -125,7 +126,6 @@ for(let x=-10;x<=10;x+=4){box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);box(x,6.9
 for(let i=0;i<8;i++){box(-8+i*2.3,7.8,templeZ,1.9,.45,2.8,stoneMat);}
 
 // Weathered stone detailing on the visible front face.
-const facadeTrimMat=mat(0x817a61,.98,stoneTex);
 const reliefMat=mat(0x514f3e,.98);
 for(const x of [-8.5,-5,-1.5,1.5,5,8.5]){
   box(x,2.15,templeZ+1.115,.035,3.8,.035,reliefMat,false);
