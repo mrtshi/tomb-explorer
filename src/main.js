@@ -202,6 +202,7 @@ function makeTropicalLeafGeometry(){
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const tropicalLeafGeo=makeTropicalLeafGeometry();
+const tropicalPlantGroups=[];
 const tropicalLeafMats=[
   new THREE.MeshStandardMaterial({color:0x315d37,roughness:.9,side:THREE.DoubleSide}),
   new THREE.MeshStandardMaterial({color:0x557b43,roughness:.88,side:THREE.DoubleSide}),
@@ -221,12 +222,32 @@ for(let i=0;i<88;i++){
     plant.add(leaf);
   }
   scene.add(plant);
+  tropicalPlantGroups.push({plant,phase:Math.random()*Math.PI*2,baseX:plant.rotation.x,baseZ:plant.rotation.z});
 }
 
 // Dense, varied tropical grass. Instanced blades keep the added detail inexpensive.
+const grassWindTime={value:0};
 const grassMat=new THREE.MeshStandardMaterial({
   color:0xffffff,roughness:.94,side:THREE.DoubleSide
 });
+// Vertex-level wind keeps the dense grass moving without adding per-blade draw calls.
+grassMat.onBeforeCompile=(shader)=>{
+  shader.uniforms.uGrassWindTime=grassWindTime;
+  shader.vertexShader=shader.vertexShader.replace(
+    '#include <common>',
+    '#include <common>\nuniform float uGrassWindTime;'
+  );
+  shader.vertexShader=shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+#ifdef USE_INSTANCING
+float grassWindPhase=uGrassWindTime+instanceMatrix[3][0]*0.42+instanceMatrix[3][2]*0.37;
+transformed.x+=sin(grassWindPhase)*transformed.y*0.075;
+transformed.z+=cos(grassWindPhase*0.83)*transformed.y*0.035;
+#endif`
+  );
+};
+grassMat.customProgramCacheKey=()=>'tomb-explorer-grass-wind-v1';
 const grassVerts=[
   -.055,0,0,  .055,0,0,
   -.035,.43,.018, .035,.43,.018,
@@ -761,17 +782,31 @@ characterLoader.load(
       packGroup.position.y += 0.14; // Raise the pack higher on the upper back.
     } else characterModel.add(packGroup);
 
+    // Fine, low-amplitude material relief adds skin pores, textile grain and hair breakup.
+    const skinDetail=surfaceRelief(91,'skin');
+    const fabricDetail=surfaceRelief(92,'ground');
+    const hairDetail=surfaceRelief(93,'bark');
     characterModel.traverse((node)=>{
-      if(node.isMesh){
-        node.castShadow=true;
-        node.receiveShadow=true;
-        if(node.material){
-          node.material.side=THREE.DoubleSide;
-          // Preserve imported albedo maps while giving skin, fabric and leather a more natural response.
-          if('roughness' in node.material)node.material.roughness=THREE.MathUtils.clamp(node.material.roughness??.8,.62,1);
-          if('metalness' in node.material)node.material.metalness=Math.min(node.material.metalness??0,.12);
-          node.material.needsUpdate=true;
+      if(!node.isMesh)return;
+      node.castShadow=true;node.receiveShadow=true;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of materials){
+        if(!material)continue;
+        material.side=THREE.DoubleSide;
+        const materialName=(material.name||'').toLowerCase();
+        if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.8,.58,1);
+        if('metalness' in material)material.metalness=Math.min(material.metalness??0,.08);
+        if(materialName.match(/skin|body|face|arm|leg/)){
+          material.roughness=Math.max(material.roughness??.72,.68);
+          if(!material.bumpMap){material.bumpMap=skinDetail;material.bumpScale=.012;}
+        }else if(materialName.match(/hair|brow|lash/)){
+          material.roughness=.82;
+          if(!material.bumpMap){material.bumpMap=hairDetail;material.bumpScale=.018;}
+        }else if(materialName.match(/cloth|fabric|shirt|short|pant|boot|leather/)){
+          material.roughness=.94;
+          if(!material.bumpMap){material.bumpMap=fabricDetail;material.bumpScale=.022;}
         }
+        material.needsUpdate=true;
       }
     });
     player.add(characterModel);
@@ -987,6 +1022,11 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  relic.rotation.y+=dt*.7;relic.position.y=Math.sin(clock.elapsedTime*1.8)*.10;relicGroup.rotation.y+=dt*.22;relicRing.rotation.z+=dt*.42;
+ grassWindTime.value=clock.elapsedTime;
+ for(const item of tropicalPlantGroups){
+   item.plant.rotation.x=item.baseX+Math.sin(clock.elapsedTime*.72+item.phase)*.025;
+   item.plant.rotation.z=item.baseZ+Math.cos(clock.elapsedTime*.61+item.phase)*.035;
+ }
  waterTex.offset.x=(clock.elapsedTime*.012)%1;waterTex.offset.y=(clock.elapsedTime*.006)%1;
  waterBump.offset.x=waterTex.offset.x;waterBump.offset.y=waterTex.offset.y;
  waterfall.position.x=35+Math.sin(clock.elapsedTime*.65)*.035;
