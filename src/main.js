@@ -477,6 +477,66 @@ function buildEscarpment(edge,seed){
     else{x=48.1;z=along;sx=sz;sz=scale;}
     rock(x,-.18,z,sx,height,sz,rand()>.72?darkRockMat:naturalRockMat);
   }
+
+  // Moss colonies and hanging lianas break up the sheer rock face.
+  const mossGeo=new THREE.SphereGeometry(1,9,7);
+  const mossInstances=new THREE.InstancedMesh(mossGeo,mossMat,34);
+  const mossObject=new THREE.Object3D();
+  for(let i=0;i<34;i++){
+    const along=-47+rand()*94;
+    const y=1.1+rand()*Math.max(2,top[Math.round((along+50)/100*segments)]-2);
+    const size=.22+rand()*.7;
+    let x=along,z=0;
+    if(edge==='north')z=-48.72;
+    else if(edge==='south')z=48.72;
+    else if(edge==='west'){x=-48.72;z=along;}
+    else{x=48.72;z=along;}
+    mossObject.position.set(x,y,z);
+    mossObject.rotation.set(rand()*.4,rand()*Math.PI*2,rand()*.35);
+    mossObject.scale.set(size,.12+rand()*.25,.08+rand()*.09);
+    mossObject.updateMatrix();
+    mossInstances.setMatrixAt(i,mossObject.matrix);
+    mossInstances.setColorAt(i,new THREE.Color().setHSL(.23+rand()*.06,.28+rand()*.2,.19+rand()*.12));
+  }
+  mossInstances.instanceMatrix.needsUpdate=true;
+  if(mossInstances.instanceColor)mossInstances.instanceColor.needsUpdate=true;
+  mossInstances.castShadow=false;
+  scene.add(mossInstances);
+
+  const vineGeometry=new THREE.CylinderGeometry(.012,.034,1,5);
+  const vineMaterial=new THREE.MeshStandardMaterial({color:0x354b2b,roughness:1});
+  const vines=new THREE.InstancedMesh(vineGeometry,vineMaterial,30);
+  const vineObject=new THREE.Object3D();
+  let vineIndex=0;
+  for(let v=0;v<5;v++){
+    const start=-45+rand()*90;
+    const length=4.5+rand()*7.5;
+    const phase=rand()*Math.PI*2;
+    let previous=null;
+    for(let j=0;j<=6;j++){
+      const t=j/6;
+      const along=start+Math.sin(t*4.1+phase)*(.18+t*.48);
+      const y=Math.max(.35,top[Math.round((start+50)/100*segments)]-length*t);
+      let point;
+      if(edge==='north')point=new THREE.Vector3(along,y,-48.62);
+      else if(edge==='south')point=new THREE.Vector3(along,y,48.62);
+      else if(edge==='west')point=new THREE.Vector3(-48.62,y,along);
+      else point=new THREE.Vector3(48.62,y,along);
+      if(previous){
+        const direction=point.clone().sub(previous);
+        vineObject.position.copy(previous).add(point).multiplyScalar(.5);
+        vineObject.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.clone().normalize());
+        vineObject.scale.set(1,direction.length(),1);
+        vineObject.updateMatrix();
+        vines.setMatrixAt(vineIndex++,vineObject.matrix);
+      }
+      previous=point;
+    }
+  }
+  vines.count=vineIndex;
+  vines.instanceMatrix.needsUpdate=true;
+  vines.castShadow=false;
+  scene.add(vines);
 }
 buildEscarpment('north',17);
 buildEscarpment('south',29);
