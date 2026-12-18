@@ -133,7 +133,12 @@ for(const x of [-6.2,0,6.2]){
  sphere(x,5.0,-1.2,.32,.38,.32,mat(0xffe3a0,.28,{emissive:0xffbb55,emissiveIntensity:.35}));
 }
 
-// Door signs and room labels
+// Front entrance: the final escape point after all three pranks.
+box(8.95,2.0,-1.55,.16,3.85,.32,colors.trim);
+box(8.88,2.0,-1.34,.12,3.55,.12,colors.woodLight);
+box(8.82,2.0,-1.24,.08,.12,.08,colors.gold);
+box(8.92,4.2,-1.55,1.05,.42,.28,colors.red);
+\n// Door signs and room labels
 function makeLabel(text,x){
  const c=document.createElement('canvas');c.width=512;c.height=96;
  const ctx=c.getContext('2d');ctx.fillStyle='#493a2d';ctx.fillRect(0,0,512,96);
@@ -224,7 +229,7 @@ const $=s=>document.querySelector(s);
 const objective=$('#objective'),status=$('#status'),scoreEl=$('#score'),toast=$('#toast'),startScreen=$('#start-screen'),pauseScreen=$('#pause'),endScreen=$('#end-screen'),startButton=$('#start-button');
 function message(t){toast.textContent=t;toast.classList.add('show');clearTimeout(message.timer);message.timer=setTimeout(()=>toast.classList.remove('show'),2300);}
 function updateHud(){
- objective.textContent=pranks>=3?'Ускользните через входную дверь':'Устройте 3 пакости соседу ('+pranks+'/3)';
+ objective.textContent=pranks>=3?'Ускользните через дверь справа':'Устройте 3 пакости соседу ('+pranks+'/3)';
  status.textContent=heldItem?'В руках: '+heldItem.name:(hidden?'Вы прячетесь':'Найдите предметы и подложите соседу');
  scoreEl.textContent=String(score).padStart(4,'0');
 }
@@ -271,7 +276,7 @@ addEventListener('keydown',e=>{
  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
  if(e.code==='KeyE'&&!e.repeat&&started&&!paused)pickOrPlace();
  if(e.code==='Escape'&&started){paused=!paused;pauseScreen.classList.toggle('hidden',!paused);document.exitPointerLock?.();}
- if(e.code==='KeyQ'&&!e.repeat&&started&&!paused){hidden=!hidden;player.root.visible=!hidden;updateHud();}
+ if(e.code==='KeyQ'&&!e.repeat&&started&&!paused){if(hidden||near(player.root.position,hideZone,1.35)){hidden=!hidden;player.root.visible=!hidden;message(hidden?'Вы спрятались в шкафу.':'Вы вышли из укрытия.');updateHud();}else{message('Чтобы спрятаться, подойдите к шкафу на кухне.');}}
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 startButton.addEventListener('click',()=>{
@@ -342,7 +347,7 @@ function update(dt,t){
  alert=THREE.MathUtils.damp(alert,spotted?1:0,4,dt);
  $('#alert').style.opacity=String(alert);
  if(spotted&&alert>.78)caught();
- if(pranks>=3&&p.x<-8.35&&Math.abs(p.z)<1.7)winGame();
+ if(pranks>=3&&p.x>8.35&&Math.abs(p.z)<1.7)winGame();
  if(heldItem){
    const mesh=itemMeshes[heldItem.id];mesh.visible=true;mesh.position.set(p.x,.75,p.z+.25);
    mesh.rotation.y=t*1.2;
