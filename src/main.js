@@ -423,7 +423,13 @@ function updatePlayer(dt){
   velocityY-=19*dt;player.position.y+=velocityY*dt;
   if(player.position.y<=0){
     player.position.y=0;velocityY=0;onGround=true;
-    if(characterJumping){characterJumping=false;landingPulse=1;playCharacterAction(characterMotion,0.12);}
+    if(characterJumping){
+      characterJumping=false;
+      landingPulse=1;
+      // Stop the temporary idle-pose blend used only while airborne.
+      if(characterActions.Idle&&characterActions.Idle!==activeCharacterAction)characterActions.Idle.fadeOut(0.10);
+      playCharacterAction(characterMotion,0.12);
+    }
   }
   player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);
   player.position.z=THREE.MathUtils.clamp(player.position.z,-43,38);
