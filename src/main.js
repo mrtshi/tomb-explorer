@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -65,6 +66,28 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.physicallyCorrectLights = true;
 app.prepend(renderer.domElement);
+
+// Real 360-degree rainforest HDRI supplies image-based lighting, reflections
+// and the visible distant canopy. The painted sky remains as a safe fallback.
+const environmentPmrem=new THREE.PMREMGenerator(renderer);
+environmentPmrem.compileEquirectangularShader();
+new RGBELoader().setDataType(THREE.HalfFloatType).load(
+  'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rainforest_trail_2k.hdr',
+  (hdr)=>{
+    hdr.mapping=THREE.EquirectangularReflectionMapping;
+    scene.background=hdr;
+    scene.environment=environmentPmrem.fromEquirectangular(hdr).texture;
+    scene.environmentIntensity=.58;
+    skyDome.visible=false;
+    hdr.dispose();
+    environmentPmrem.dispose();
+  },
+  undefined,
+  (error)=>{
+    console.warn('Rainforest HDRI unavailable; keeping procedural sky:',error);
+    environmentPmrem.dispose();
+  }
+);
 
 scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,1.15));
 const sun = new THREE.DirectionalLight(0xffe6c1,2.8);
@@ -455,6 +478,7 @@ function loadPolyHavenPBR(slug,material,repeatX,repeatY,normalStrength){
   },undefined,error=>console.warn('Poly Haven diffuse map unavailable:',slug,error));
   pbrTextureLoader.load(root+'nor_gl_2k.jpg',texture=>{
     material.normalMap=configure(texture,THREE.NoColorSpace);
+    material.bumpMap=null;
     material.normalScale.set(normalStrength,normalStrength);
     material.needsUpdate=true;
   },undefined,error=>console.warn('Poly Haven normal map unavailable:',slug,error));
