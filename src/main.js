@@ -551,6 +551,33 @@ for(let i=0;i<110;i++){
   scene.add(patch);
 }
 
+// Dense, irregular moss islands spread across damp soil and around stonework.
+// Instance tinting varies age and moisture while the shared PBR map preserves detail.
+const mossGroundGeo=new THREE.CircleGeometry(1,16);
+mossGroundGeo.rotateX(-Math.PI/2);
+const mossGround=new THREE.InstancedMesh(mossGroundGeo,mossMat,190);
+mossGround.frustumCulled=false;
+const mossDummy=new THREE.Object3D();
+let mossGroundCount=0;
+for(let i=0;i<190;i++){
+  const x=(Math.random()-.5)*86,z=(Math.random()-.5)*86;
+  if(Math.abs(x)<6.8&&z<-13&&z>-44)continue;
+  if((x-27)**2+(z+21)**2<100)continue;
+  if(Math.abs(x+24)<5.5&&z>-25&&z<9)continue;
+  const radius=.35+Math.random()*1.25;
+  mossDummy.position.set(x,-.025+Math.sin(x*.22)*.07+Math.cos(z*.19)*.06,z);
+  mossDummy.rotation.y=Math.random()*Math.PI*2;
+  mossDummy.scale.set(radius*(.7+Math.random()*.8),1,radius*(.65+Math.random()*.7));
+  mossDummy.updateMatrix();
+  mossGround.setMatrixAt(mossGroundCount,mossDummy.matrix);
+  mossGround.setColorAt(mossGroundCount,new THREE.Color().setHSL(.20+Math.random()*.08,.25+Math.random()*.35,.18+Math.random()*.18));
+  mossGroundCount++;
+}
+mossGround.count=mossGroundCount;
+mossGround.instanceMatrix.needsUpdate=true;
+if(mossGround.instanceColor)mossGround.instanceColor.needsUpdate=true;
+scene.add(mossGround);
+
 
 // Main facade: two side wings and a header leave a full-height doorway.
 box(-7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
