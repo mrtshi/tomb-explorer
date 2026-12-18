@@ -315,22 +315,24 @@ characterLoader.load(
     function playJumpAir(){
       const air=characterActions.JumpAir;
       if(!air)return;
-      if(activeCharacterAction&&activeCharacterAction!==air)activeCharacterAction.fadeOut(0.12);
+      // Blend the take-off pose into the relaxed airborne arm pose gradually.
+      const transition=0.48;
+      if(activeCharacterAction&&activeCharacterAction!==air)activeCharacterAction.fadeOut(transition);
       air.reset();
       air.enabled=true;
       air.setLoop(THREE.LoopRepeat,Infinity);
       air.clampWhenFinished=false;
       air.setEffectiveTimeScale(1.25);
       air.setEffectiveWeight(1);
-      air.fadeIn(0.12);
+      air.fadeIn(transition);
       air.play();
       if(airborneArmsAction){
         airborneArmsAction.reset();
         airborneArmsAction.enabled=true;
         airborneArmsAction.setLoop(THREE.LoopRepeat,Infinity);
-        airborneArmsAction.setEffectiveTimeScale(1);
+        airborneArmsAction.setEffectiveTimeScale(0.72);
         airborneArmsAction.setEffectiveWeight(1);
-        airborneArmsAction.fadeIn(0.12);
+        airborneArmsAction.fadeIn(transition);
         airborneArmsAction.play();
       }
       activeCharacterAction=air;
