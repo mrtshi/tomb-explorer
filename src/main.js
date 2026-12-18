@@ -555,14 +555,32 @@ characterLoader.load(
   }
 );
 player.position.set(0,0,9);
-// collectible relic on a plinth
-cylinder(7,.28,-9,.75,.85,.55,darkStone,8);
-const relic= new THREE.Mesh(new THREE.OctahedronGeometry(.65,0),new THREE.MeshStandardMaterial({color:0xd7ad55,metalness:.7,roughness:.22,emissive:0x4b2e08,emissiveIntensity:.35}));
-relic.position.set(7,1.35,-9);relic.castShadow=true;scene.add(relic);
-const relicLight=new THREE.PointLight(0xe9b75c,1.8,8);relicLight.position.copy(relic.position);scene.add(relicLight);
+// Three ancient seal fragments hidden in the inner sanctuary.
+const runeObjects=[];
+const runePositions=[[-1.35,-32.8],[1.35,-36.0],[-.25,-39.1]];
+const runeMaterial=new THREE.MeshStandardMaterial({color:0x63b9ae,metalness:.58,roughness:.24,emissive:0x155b55,emissiveIntensity:.9});
+const runeGlowMaterial=new THREE.MeshStandardMaterial({color:0xf0c779,metalness:.72,roughness:.2,emissive:0x80501c,emissiveIntensity:.7});
+for(let i=0;i<runePositions.length;i++){
+  const [x,z]=runePositions[i];
+  const group=new THREE.Group();group.position.set(x,entranceFloor,z);scene.add(group);
+  cylinder(x,entranceFloor+.13,z,.34,.42,.26,portalStone,8);
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.34,1),runeMaterial.clone());
+  crystal.position.y=.66;crystal.rotation.y=i*.7;crystal.castShadow=true;group.add(crystal);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.035,8,28),runeGlowMaterial);
+  ring.position.y=.64;ring.rotation.x=Math.PI/2;group.add(ring);
+  const light=new THREE.PointLight(0x65c9b6,.8,4,2);light.position.set(0,.9,0);group.add(light);
+  runeObjects.push({group,crystal,light,found:false,index:i});
+}
+// The final relic rests on the altar and becomes interactive after all seals are found.
+const relicGroup=new THREE.Group();relicGroup.position.set(0,1.48,-41.25);scene.add(relicGroup);
+const relic=new THREE.Mesh(new THREE.OctahedronGeometry(.58,1),new THREE.MeshStandardMaterial({color:0xd7ad55,metalness:.78,roughness:.18,emissive:0x4b2e08,emissiveIntensity:.75}));
+relic.castShadow=true;relicGroup.add(relic);
+const relicRing=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,8,36),runeGlowMaterial);
+relicRing.rotation.x=Math.PI/2;relicGroup.add(relicRing);
+const relicLight=new THREE.PointLight(0xe9b75c,2.1,9,2);relicLight.position.set(0,.3,0);relicGroup.add(relicLight);
 
 // Camera and input
-const keys={};const justPressed={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false;
+const keys={};const justPressed={};let yaw=0,pitch=.18,velocityY=0,onGround=true,started=false,paused=false,walking=0,relicFound=false,templeEntered=false,runesFound=0,gameCompleted=false;
 let targetPlayerYaw=0;
 let cameraDistance=6.5;
 const raycaster=new THREE.Raycaster();
@@ -587,7 +605,7 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domEl
   // Natural vertical mouse look: move mouse up to look up, down to look down.
   pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.62,.82);}});
 addEventListener('wheel',e=>{cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.006,3.5,10);},{passive:true});
-startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');hud.classList.remove('hidden');renderer.domElement.requestPointerLock?.();showToast('Экспедиция началась. Исследуйте руины и найдите древний артефакт.');});
+startButton.addEventListener('click',()=>{started=true;startScreen.classList.add('hidden');hud.classList.remove('hidden');renderer.domElement.requestPointerLock?.();showToast('Экспедиция началась. Найдите вход в древний храм.');});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 function updatePlayer(dt){
@@ -634,16 +652,46 @@ function updatePlayer(dt){
     characterMotion=moving?(running?'Run':'Walk'):'Idle';
     if(!characterJumping)playCharacterAction(characterMotion);
   }
-  if(player.position.distanceTo(new THREE.Vector3(7,0,-9))<2.2&&!relicFound){
-    hint.textContent='Нажмите E, чтобы осмотреть артефакт';
-    if(keys.KeyE){relicFound=true;relic.visible=false;relicLight.visible=false;objective.textContent='Артефакт найден — путь к храму открыт';showToast('Вы нашли древний артефакт. Первая загадка раскрыта.');hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
-  } else if(!relicFound){hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';}
+  // Quest progression: enter the temple, recover three seal fragments, claim the relic.
+  if(!templeEntered&&player.position.z<-25.2&&Math.abs(player.position.x)<2.45){
+    templeEntered=true;
+    objective.textContent='Найдите три древние печати внутри храма';
+    showToast('Вы вошли в храм. Найдите три светящиеся печати.');
+  }
+  let nearbyRune=null;
+  if(templeEntered&&!gameCompleted){
+    for(const rune of runeObjects){
+      if(!rune.found&&player.position.distanceTo(rune.group.position)<1.85){nearbyRune=rune;break;}
+    }
+  }
+  if(nearbyRune){
+    hint.textContent='E — забрать древнюю печать';
+    if(justPressed.KeyE){
+      nearbyRune.found=true;runesFound++;nearbyRune.group.visible=false;
+      showToast('Древняя печать найдена ('+runesFound+'/3).');
+      objective.textContent=runesFound<3?'Найдите древние печати ('+runesFound+'/3)':'Печати собраны — заберите артефакт с алтаря';
+    }
+  }else if(templeEntered&&runesFound===3&&!relicFound&&player.position.distanceTo(relicGroup.position)<2.35){
+    hint.textContent='E — забрать древний артефакт';
+    if(justPressed.KeyE){
+      relicFound=true;gameCompleted=true;
+      objective.textContent='Экспедиция завершена';
+      showToast('Вы раскрыли тайну затерянной цивилизации!');
+      document.exitPointerLock?.();
+      document.querySelector('#win-screen')?.classList.remove('hidden');
+    }
+  }else if(templeEntered&&!gameCompleted){
+    hint.textContent=runesFound<3?'Исследуйте зал · найдите светящиеся печати · E — взаимодействие':'Подойдите к алтарю и заберите артефакт · E';
+  }else if(!gameCompleted){
+    hint.textContent='WASD — движение · Shift — бег · Мышь — обзор · Пробел — прыжок';
+  }
   for(const code in justPressed)delete justPressed[code];
 }
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
- relic.rotation.y+=dt*.7;relic.position.y=1.35+Math.sin(clock.elapsedTime*2)*.12;
+ relic.rotation.y+=dt*.7;relic.position.y=Math.sin(clock.elapsedTime*1.8)*.10;relicGroup.rotation.y+=dt*.22;relicRing.rotation.z+=dt*.42;
+ for(const rune of runeObjects){if(!rune.found){rune.crystal.rotation.y+=dt*.65;rune.crystal.position.y=.66+Math.sin(clock.elapsedTime*2.2+rune.index)*.07;rune.group.rotation.y+=dt*.12;}}
  if(started&&!paused){updatePlayer(dt);updateCamera(dt);if(characterMixer)characterMixer.update(dt);}
  else if(!started){camera.position.set(0,5,19);camera.lookAt(0,2,-16);}
  if(characterModel){
