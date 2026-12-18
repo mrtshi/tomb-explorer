@@ -44,6 +44,11 @@ sun.shadow.bias=-0.00018;
 sun.shadow.normalBias=0.025;
 sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;
 scene.add(sun);
+// Soft sky fill and a restrained warm rim light reveal the character and stone relief.
+const canopyFill=new THREE.DirectionalLight(0xc5d9c8,.72);
+canopyFill.position.set(18,16,-34);scene.add(canopyFill);
+const warmBounce=new THREE.DirectionalLight(0xe7c994,.42);
+warmBounce.position.set(-12,8,14);scene.add(warmBounce);
 
 
 function proceduralTexture(base, speckle, seed=1, size=512, style='stone') {
@@ -175,6 +180,72 @@ for(let i=0;i<110;i++){
     group.add(blade);
   }
   scene.add(group);
+}
+
+
+// Dense, varied tropical grass. Instanced blades keep the added detail inexpensive.
+const grassMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,roughness:.94,vertexColors:true,side:THREE.DoubleSide
+});
+const grassVerts=[
+  -.055,0,0,  .055,0,0,
+  -.035,.43,.018, .035,.43,.018,
+  0,1,.065
+];
+const grassGeo=new THREE.BufferGeometry();
+grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(grassVerts,3));
+grassGeo.setIndex([0,1,2,1,3,2,2,3,4,2,4,0,3,1,4]);
+grassGeo.computeVertexNormals();
+const grassCount=2300;
+const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,grassCount);
+grassInstances.frustumCulled=false;
+const grassDummy=new THREE.Object3D();
+const grassColors=[new THREE.Color(0x566b37),new THREE.Color(0x71804a),new THREE.Color(0x89905a),new THREE.Color(0x3d5a32)];
+let grassPlaced=0,grassAttempts=0;
+while(grassPlaced<grassCount&&grassAttempts<grassCount*5){
+  grassAttempts++;
+  const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
+  // Keep the temple approach, interior, pool and ravine readable and walkable.
+  if(Math.abs(x)<5.8&&z<-13&&z>-44)continue;
+  if((x-27)**2+(z+21)**2<100)continue;
+  if(Math.abs(x+24)<4.8&&z>-25&&z<9)continue;
+  const height=.28+Math.random()*.68;
+  grassDummy.position.set(x,.015+Math.sin(x*.22)*.018+Math.cos(z*.19)*.018,z);
+  grassDummy.rotation.set((Math.random()-.5)*.12,Math.random()*Math.PI*2,(Math.random()-.5)*.12);
+  grassDummy.scale.set(.72+Math.random()*.8,height,.72+Math.random()*.8);
+  grassDummy.updateMatrix();
+  grassInstances.setMatrixAt(grassPlaced,grassDummy.matrix);
+  grassInstances.setColorAt(grassPlaced,grassColors[Math.floor(Math.random()*grassColors.length)]);
+  grassPlaced++;
+}
+grassInstances.count=grassPlaced;
+grassInstances.instanceMatrix.needsUpdate=true;
+if(grassInstances.instanceColor)grassInstances.instanceColor.needsUpdate=true;
+scene.add(grassInstances);
+
+// Natural broken silhouettes instead of perfectly smooth primitive boulders.
+function makeRockGeometry(seed){
+  const geometry=new THREE.IcosahedronGeometry(1,2);
+  const p=geometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const wave=Math.sin(x*8.7+seed)*Math.cos(y*6.1-seed*.7)*Math.sin(z*7.4+seed*1.3);
+    const broad=Math.sin(x*3.2+seed)*Math.cos(z*4.1-seed)*.075;
+    const factor=1+wave*.075+broad;
+    p.setXYZ(i,x*factor,y*factor,z*factor);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const rockGeometries=[makeRockGeometry(2),makeRockGeometry(7),makeRockGeometry(13)];
+function rock(x,y,z,sx,sy,sz,material=stoneMat){
+  const geometry=rockGeometries[Math.floor(Math.random()*rockGeometries.length)];
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.set(x,y+sy*.48,z);
+  mesh.scale.set(sx,sy,sz);
+  mesh.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI*2,(Math.random()-.5)*.2);
+  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+  return mesh;
 }
 
 // Ancient temple facade and fully walkable entrance.
@@ -320,11 +391,23 @@ for(const [x,z,h] of [[-15,-12,7],[15,-12,8],[-17,7,5],[17,6,6],[-11,-34,5],[11,
   cylinder(x,h-.1,z,1.2,1.2,.55,darkStone,8);
   cylinder(x,.25,z,1.25,1.25,.5,darkStone,8);
 }
-for(let i=0;i<13;i++){
+for(let i=0;i<20;i++){
   const x=(Math.random()-.5)*36,z=-8-Math.random()*28;
   if(Math.abs(x)<6)continue;
-  const b=box(x,.45,z,1.2+Math.random()*2,.8+Math.random()*2,1.2+Math.random()*2,stoneMat);
-  b.rotation.set(Math.random()*.4,Math.random()*2,Math.random()*.5);
+  rock(x,0,z,1.0+Math.random()*1.8,.65+Math.random()*1.1,1.0+Math.random()*1.8,stoneMat);
+}
+
+// Irregular leaf masses catch light more naturally than smooth ellipsoids.
+const canopyGeometry=new THREE.IcosahedronGeometry(1,2);
+{
+  const p=canopyGeometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const n=Math.sin(x*9.1+y*5.7)*Math.cos(z*8.3-x*3.4);
+    const f=1+n*.055;
+    p.setXYZ(i,x*f,y*f,z*f);
+  }
+  canopyGeometry.computeVertexNormals();
 }
 
 // Jungle trees: trunks, layered canopy and hanging vines
@@ -346,9 +429,11 @@ function tree(x,z,s=1){
   // Overlapping, high-resolution foliage clusters
   for(let i=0;i<9;i++){
     const a=i*2.399, r=(.4+Math.random()*2.0)*s;
-    const crown=sphere(x+Math.cos(a)*r,6.8*s+Math.random()*1.4*s,z+Math.sin(a)*r,
-      1.35*s, .78*s, 1.25*s, Math.random()>.38?leafMat:leafLight);
-    crown.rotation.y=a;crown.castShadow=true;
+    const crown=new THREE.Mesh(canopyGeometry,Math.random()>.38?leafMat:leafLight);
+    crown.position.set(x+Math.cos(a)*r,6.8*s+Math.random()*1.4*s,z+Math.sin(a)*r);
+    crown.scale.set(1.35*s,.78*s,1.25*s);
+    crown.rotation.set((Math.random()-.5)*.12,a,(Math.random()-.5)*.12);
+    crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
     foliageCanopies.push({mesh:crown,phase:randPhase(),baseX:crown.rotation.x,baseZ:crown.rotation.z});
   }
   // Hanging lianas
@@ -364,10 +449,10 @@ for(let i=0;i<30;i++){
   tree(x,z,.7+Math.random()*.8);
 }
 
-// Large boulders framing the clearing
+// Weathered, asymmetrical boulders with a grounded silhouette.
 for(let i=0;i<28;i++){
  const a=Math.random()*Math.PI*2,r=25+Math.random()*20;
- sphere(Math.cos(a)*r,.6,Math.sin(a)*r,1.5+Math.random()*2,1+Math.random()*1.8,1.4+Math.random()*2,darkStone);
+ rock(Math.cos(a)*r,0,Math.sin(a)*r,1.5+Math.random()*2,1+Math.random()*1.8,1.4+Math.random()*2,darkStone);
 }
 
 // A ravine and a narrow fallen-log crossing on the left
@@ -537,6 +622,9 @@ characterLoader.load(
         node.receiveShadow=true;
         if(node.material){
           node.material.side=THREE.DoubleSide;
+          // Preserve imported albedo maps while giving skin, fabric and leather a more natural response.
+          if('roughness' in node.material)node.material.roughness=THREE.MathUtils.clamp(node.material.roughness??.8,.62,1);
+          if('metalness' in node.material)node.material.metalness=Math.min(node.material.metalness??0,.12);
           node.material.needsUpdate=true;
         }
       }
