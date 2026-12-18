@@ -79,7 +79,6 @@ new RGBELoader().setDataType(THREE.HalfFloatType).load(
     scene.environment=environmentPmrem.fromEquirectangular(hdr).texture;
     scene.environmentIntensity=.58;
     skyDome.visible=false;
-    hdr.dispose();
     environmentPmrem.dispose();
   },
   undefined,
