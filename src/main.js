@@ -497,6 +497,42 @@ loadPolyHavenPBR('forrest_ground_01',groundMat,38,38,.72);
 for(const material of [templeMat,stoneMat,darkStone]){
   loadPolyHavenPBR('mossy_stone_wall',material,7.5,2.8,.82);
 }
+// Scanned bark replaces the hand-painted fallback bark wherever procedural
+// trunks and roots are used.
+loadPolyHavenPBR('bark_brown_02',woodMat,1.15,3.8,.9);
+
+// Broken patches of scanned moss, leaves and damp organic debris interrupt
+// the repeating base soil. Their irregular outlines overlap naturally.
+const forestLitterMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide
+});
+loadPolyHavenPBR('forest_leaves_02',forestLitterMat,2.2,2.2,.95);
+const litterPatchGeo=new THREE.CircleGeometry(1,18);
+const patchPositions=litterPatchGeo.attributes.position;
+for(let i=0;i<patchPositions.count;i++){
+  const x=patchPositions.getX(i),y=patchPositions.getY(i);
+  const angle=Math.atan2(y,x);
+  const wobble=1+.12*Math.sin(angle*3+1.7)+.075*Math.cos(angle*5-.8);
+  patchPositions.setXY(i,x*wobble,y*wobble);
+}
+litterPatchGeo.computeVertexNormals();
+litterPatchGeo.setAttribute('uv2',litterPatchGeo.attributes.uv);
+for(let i=0;i<44;i++){
+  let x=0,z=0,tries=0;
+  do{
+    x=(Math.random()-.5)*82;z=(Math.random()-.5)*82;tries++;
+  }while(tries<35&&((Math.abs(x)<7&&z<-13&&z>-44)||
+    ((x-27)**2+(z+21)**2<105)||(Math.abs(x+24)<6&&z>-25&&z<9)));
+  const radius=1.7+Math.random()*2.5;
+  const patch=new THREE.Mesh(litterPatchGeo,forestLitterMat);
+  patch.rotation.x=-Math.PI/2;
+  patch.rotation.z=Math.random()*Math.PI*2;
+  patch.position.set(x,-.04+Math.sin(x*.22)*.07+Math.cos(z*.19)*.06+.008,z);
+  patch.scale.set(radius*(.8+Math.random()*.45),radius*(.75+Math.random()*.4),1);
+  patch.receiveShadow=true;
+  patch.castShadow=false;
+  scene.add(patch);
+}
 
 
 // Main facade: two side wings and a header leave a full-height doorway.
