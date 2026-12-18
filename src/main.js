@@ -999,7 +999,7 @@ const fallMat=new THREE.MeshStandardMaterial({
 const waterfallClock={value:0};
 fallMat.onBeforeCompile=(shader)=>{
   shader.uniforms.uFallTime=waterfallClock;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uFallTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uFallTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 transformed.x+=sin(uv.y*11.0+uFallTime*2.1)*.055;
 transformed.z+=cos(uv.y*7.0-uFallTime*1.65)*.035;`);
