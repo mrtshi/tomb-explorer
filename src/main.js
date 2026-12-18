@@ -37,30 +37,81 @@ sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;s
 scene.add(sun);
 
 
-function proceduralTexture(base, speckle, seed=1, size=256) {
+function proceduralTexture(base, speckle, seed=1, size=512, style='stone') {
   const canvas=document.createElement('canvas'); canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'); ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
   let n=seed;
   const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
-  for(let i=0;i<5200;i++){
-    const a=rand(), x=rand()*size, y=rand()*size, r=.3+rand()*2.1;
-    ctx.globalAlpha=.035+rand()*.12; ctx.fillStyle=speckle;
-    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  // Broad mineral/soil variation keeps large surfaces from looking flat.
+  for(let i=0;i<1500;i++){
+    const x=rand()*size,y=rand()*size,r=2+rand()*(style==='stone'?28:16);
+    ctx.globalAlpha=.025+rand()*.075;ctx.fillStyle=rand()>.5?speckle:base;
+    ctx.beginPath();ctx.ellipse(x,y,r,r*(.35+rand()*.8),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  // Fine grain, pores and material-specific surface marks.
+  const count=style==='ground'?10000:style==='stone'?7600:style==='bark'?5200:style==='leaf'?1800:6500;
+  for(let i=0;i<count;i++){
+    const x=rand()*size,y=rand()*size;
+    ctx.globalAlpha=.035+rand()*.13;ctx.fillStyle=rand()>.48?speckle:base;
+    if(style==='bark'){
+      ctx.fillRect(x,y, .5+rand()*1.8, 3+rand()*25);
+    }else if(style==='ground'){
+      ctx.save();ctx.translate(x,y);ctx.rotate((rand()-.5)*1.1);
+      ctx.fillRect(0,0,.6+rand()*1.4,.8+rand()*5);ctx.restore();
+    }else{
+      const r=.35+rand()*(style==='stone'?2.5:1.8);
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }
+  if(style==='stone'){
+    // Hairline weathering cracks and shallow chipped edges.
+    for(let i=0;i<90;i++){
+      const x=rand()*size,y=rand()*size;
+      ctx.globalAlpha=.08+rand()*.12;ctx.strokeStyle=rand()>.5?'#28291f':'#d0c3a0';
+      ctx.lineWidth=.45+rand()*.65;ctx.beginPath();ctx.moveTo(x,y);
+      let px=x,py=y;
+      for(let j=0;j<3+Math.floor(rand()*5);j++){px+=(rand()-.5)*18;py+=(rand()-.5)*16;ctx.lineTo(px,py);}
+      ctx.stroke();
+    }
+    for(let i=0;i<180;i++){
+      const x=rand()*size,y=rand()*size;
+      ctx.globalAlpha=.08+rand()*.12;ctx.fillStyle='#28291f';
+      ctx.fillRect(x,y,1+rand()*5,.6+rand()*1.8);
+    }
+  }else if(style==='leaf'){
+    for(let i=0;i<90;i++){
+      const x=rand()*size,y=rand()*size,len=8+rand()*45;
+      ctx.globalAlpha=.08;ctx.strokeStyle='#b5c68b';ctx.lineWidth=.7;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+len*.35,y-len*.2,x+len,y+(rand()-.5)*5);ctx.stroke();
+    }
+  }else if(style==='bark'){
+    for(let i=0;i<160;i++){
+      const x=rand()*size;ctx.globalAlpha=.12;ctx.strokeStyle=rand()>.5?'#24180f':'#c29a61';
+      ctx.lineWidth=.5+rand()*1.4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+(rand()-.5)*8,size);ctx.stroke();
+    }
   }
   ctx.globalAlpha=1;
   const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;return tex;
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;tex.needsUpdate=true;return tex;
 }
-const groundTex=proceduralTexture('#526044','#c1b78a',4);
+const groundTex=proceduralTexture('#46543a','#b6a77b',4,512,'ground');
 groundTex.repeat.set(18,18);
-const stoneTex=proceduralTexture('#777361','#d8c9a2',8);
-stoneTex.repeat.set(2,2);
-const barkTex=proceduralTexture('#493321','#b18a54',12);
+const stoneTex=proceduralTexture('#706b58','#d5c49b',8,512,'stone');
+stoneTex.repeat.set(2.4,2.4);
+const barkTex=proceduralTexture('#392719','#b18a54',12,512,'bark');
 barkTex.repeat.set(1,3);
-const mat=(color,roughness=1, map=null)=>new THREE.MeshStandardMaterial({color,roughness,map});
-const groundMat=mat(0x9a9a75,1,groundTex), stoneMat=mat(0xb1a78a,.94,stoneTex),
-darkStone=mat(0x666553,1,stoneTex), mossMat=mat(0x526b3d), leafMat=mat(0x183d2b,.92),
-leafLight=mat(0x376344,.9), woodMat=mat(0x765333,.95,barkTex);
+const mossTex=proceduralTexture('#344b2c','#82945a',19,512,'moss');
+mossTex.repeat.set(2,2);
+const leafTex=proceduralTexture('#173a27','#6d9660',27,512,'leaf');
+leafTex.repeat.set(1,1);
+const mat=(color,roughness=1,map=null,bumpScale=.075)=>{
+  const options={color,roughness,map};
+  if(map){const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;options.bumpMap=bump;options.bumpScale=bumpScale;}
+  return new THREE.MeshStandardMaterial(options);
+};
+const groundMat=mat(0x9a9a75,1,groundTex,.12), stoneMat=mat(0xb1a78a,.96,stoneTex,.11),
+darkStone=mat(0x666553,1,stoneTex,.13), mossMat=mat(0x526b3d,.98,mossTex,.09), leafMat=mat(0x183d2b,.96,leafTex,.035),
+leafLight=mat(0x376344,.94,leafTex,.035), woodMat=mat(0x765333,.96,barkTex,.14);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 function box(x,y,z,sx,sy,sz,material,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
