@@ -151,9 +151,15 @@ for(let i=0;i<18;i++){
   const patch=sphere(x,.15+Math.random()*.12,templeZ+1.17,.35+Math.random()*.65,.035,.08,mossMat);
   patch.rotation.y=Math.random()*Math.PI;
 }
-// Stairway leading to the entrance
-for(let i=0;i<9;i++){const z=-16-i*1.25;box(0,.15+i*.27,z,10, .3+i*.54,1.35,stoneMat);}
-box(0,3.1,-21,10,.35,1.4,darkStone);
+// Stairway leading to the entrance. Each tread is a thin step;
+ // only its elevation increases, so the staircase cannot fill the doorway.
+for(let i=0;i<9;i++){
+  const z=-16-i*1.25;
+  const rise=.27*i;
+  box(0,.15+rise,z,10,.3,1.35,stoneMat);
+}
+// Level landing just before the temple threshold.
+box(0,2.55,-27.15,8,.3,1.5,darkStone);
 
 // Columns and broken ruins
 for(const [x,z,h] of [[-15,-12,7],[15,-12,8],[-17,7,5],[17,6,6],[-11,-34,5],[11,-34,6]]){
