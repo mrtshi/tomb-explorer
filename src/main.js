@@ -1585,7 +1585,16 @@ function animate(){
  waterWaveClock.value=clock.elapsedTime;
  waterfallClock.value=clock.elapsedTime;
  fallTexture.offset.y=(clock.elapsedTime*.34)%1;
- waterfall.position.x=fallX+Math.sin(clock.elapsedTime*.65)*.012;\n for(let i=0;i<sprayCount;i++){\n   const [x,y,z,phase]=sprayBase[i];\n   const t=(clock.elapsedTime*.8+phase)%(Math.PI*2);\n   sprayPositions[i*3]=x+Math.sin(t*1.7)*.24;\n   sprayPositions[i*3+1]=y+Math.abs(Math.sin(t))* .55;\n   sprayPositions[i*3+2]=z+Math.cos(t*1.3)*.18;\n }\n sprayGeometry.attributes.position.needsUpdate=true;\n fallTexture.offset.y=(clock.elapsedTime*.22)%1;
+ waterfall.position.x=fallX+Math.sin(clock.elapsedTime*.65)*.012;
+ for(let i=0;i<sprayCount;i++){
+   const [x,y,z,phase]=sprayBase[i];
+   const t=(clock.elapsedTime*.8+phase)%(Math.PI*2);
+   sprayPositions[i*3]=x+Math.sin(t*1.7)*.24;
+   sprayPositions[i*3+1]=y+Math.abs(Math.sin(t))* .55;
+   sprayPositions[i*3+2]=z+Math.cos(t*1.3)*.18;
+ }
+ sprayGeometry.attributes.position.needsUpdate=true;
+ fallTexture.offset.y=(clock.elapsedTime*.22)%1;
  for(let i=0;i<moteCount;i++){
    const base=moteBase[i],phase=motePhase[i];
    motePositions[i*3]=base[0]+Math.sin(clock.elapsedTime*.22+phase)*.22;
