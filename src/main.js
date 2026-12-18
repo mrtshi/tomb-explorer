@@ -1076,6 +1076,23 @@ const sprayPoints=new THREE.Points(sprayGeometry,new THREE.PointsMaterial({
   color:0xd8f5ed,size:.075,sizeAttenuation:true,transparent:true,opacity:.48,depthWrite:false
 }));
 scene.add(sprayPoints);
+// Fine droplets burst outward where the falling curtain strikes the pool.
+const impactCount=150;
+const impactPositions=new Float32Array(impactCount*3);
+const impactData=[];
+for(let i=0;i<impactCount;i++){
+  const angle=Math.random()*Math.PI*2;
+  const speed=.45+Math.random()*1.8;
+  const phase=Math.random()*2.4;
+  impactData.push([angle,speed,phase,Math.random()*Math.PI*2]);
+  impactPositions.set([fallX,0.08,fallZ],i*3);
+}
+const impactGeometry=new THREE.BufferGeometry();
+impactGeometry.setAttribute('position',new THREE.BufferAttribute(impactPositions,3));
+const impactPoints=new THREE.Points(impactGeometry,new THREE.PointsMaterial({
+  color:0xe2fff8,size:.055,sizeAttenuation:true,transparent:true,opacity:.58,depthWrite:false
+}));
+scene.add(impactPoints);
 
 
 // Subtle jungle atmosphere: drifting motes and fireflies, kept lightweight.
@@ -1618,6 +1635,15 @@ function animate(){
    sprayPositions[i*3+2]=z+Math.cos(clock.elapsedTime*1.7+wobble)*.06;
  }
  sprayGeometry.attributes.position.needsUpdate=true;
+ for(let i=0;i<impactCount;i++){
+   const [angle,speed,phase,seed]=impactData[i];
+   const t=(clock.elapsedTime*.95+phase)%2.4;
+   const radius=speed*t*.48;
+   impactPositions[i*3]=fallX+Math.cos(angle)*radius;
+   impactPositions[i*3+1]=.08+Math.sin(t*Math.PI/2)*(.35+speed*.42);
+   impactPositions[i*3+2]=fallZ+Math.sin(angle)*radius;
+ }
+ impactGeometry.attributes.position.needsUpdate=true;
  fallTexture.offset.y=(clock.elapsedTime*.72)%1;
  innerFallTexture.offset.y=(clock.elapsedTime*.94)%1;
  for(let i=0;i<rivuletMaterials.length;i++)rivuletMaterials[i].map.offset.y=(clock.elapsedTime*(.78+i*.045))%1;
