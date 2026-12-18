@@ -170,9 +170,9 @@ const mat=(color,roughness=1,map=null,bumpScale=.075)=>{
   if(map){const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;options.bumpMap=bump;options.bumpScale=bumpScale;}
   return new THREE.MeshStandardMaterial(options);
 };
-const groundMat=mat(0x9a9a75,1,groundTex,.16), stoneMat=mat(0xb1a78a,.96,stoneTex,.13),
-darkStone=mat(0x666553,1,stoneTex,.15), mossMat=mat(0x526b3d,.98,mossTex,.11), leafMat=mat(0x183d2b,.96,leafTex,.045),
-leafLight=mat(0x376344,.94,leafTex,.045), woodMat=mat(0x765333,.96,barkTex,.17);
+const groundMat=mat(0x85866a,1,groundTex,.22), stoneMat=mat(0xa99e82,.98,stoneTex,.19),
+darkStone=mat(0x626451,1,stoneTex,.20), mossMat=mat(0x526b3d,.99,mossTex,.14), leafMat=mat(0x183d2b,.97,leafTex,.055),
+leafLight=mat(0x376344,.96,leafTex,.055), woodMat=mat(0x765333,.98,barkTex,.21);
 const templeMat=mat(0xa99d7e,.98,masonryTex,.18);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
@@ -314,6 +314,64 @@ grassInstances.instanceMatrix.needsUpdate=true;
 if(grassInstances.instanceColor)grassInstances.instanceColor.needsUpdate=true;
 scene.add(grassInstances);
 
+// Forest-floor litter: fallen leaves, seed pods and small stones break up the
+// repeated green carpet. Instancing keeps the added surface detail inexpensive.
+const litterLeafGeo=new THREE.BufferGeometry();
+litterLeafGeo.setAttribute('position',new THREE.Float32BufferAttribute([
+  0,0,0, -.42,0,.12, -.28,.018,.38, 0,.025,.58,
+  .28,.018,.38, .42,0,.12, 0,.012,.20
+],3));
+litterLeafGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6]);
+litterLeafGeo.computeVertexNormals();
+const litterLeafMat=new THREE.MeshStandardMaterial({
+  color:0xffffff,roughness:1,side:THREE.DoubleSide
+});
+const litterLeaves=new THREE.InstancedMesh(litterLeafGeo,litterLeafMat,950);
+litterLeaves.frustumCulled=false;
+const litterDummy=new THREE.Object3D();
+const litterColors=[0x65533a,0x796343,0x4c5934,0x8a7448,0x384d30,0x9a8350];
+let litterCount=0;
+for(let i=0;i<950;i++){
+  const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
+  if(Math.abs(x)<6.5&&z<-13&&z>-44)continue;
+  if((x-27)**2+(z+21)**2<90)continue;
+  if(Math.abs(x+24)<5.5&&z>-25&&z<9)continue;
+  const y=.012+Math.sin(x*.22)*.018+Math.cos(z*.19)*.018;
+  litterDummy.position.set(x,y,z);
+  litterDummy.rotation.set((Math.random()-.5)*.12,Math.random()*Math.PI*2,0);
+  const scale=.12+Math.random()*.28;
+  litterDummy.scale.set(scale,.7+Math.random()*.7,scale*.55);
+  litterDummy.updateMatrix();
+  litterLeaves.setMatrixAt(litterCount,litterDummy.matrix);
+  litterLeaves.setColorAt(litterCount,new THREE.Color(litterColors[Math.floor(Math.random()*litterColors.length)]));
+  litterCount++;
+}
+litterLeaves.count=litterCount;
+litterLeaves.instanceMatrix.needsUpdate=true;
+if(litterLeaves.instanceColor)litterLeaves.instanceColor.needsUpdate=true;
+scene.add(litterLeaves);
+
+// Low-poly pebble scatter adds scale and visual transition around paths and roots.
+const pebbleGeo=new THREE.IcosahedronGeometry(1,0);
+const pebbleMat=new THREE.MeshStandardMaterial({color:0x8b8068,roughness:1,flatShading:true});
+const pebbles=new THREE.InstancedMesh(pebbleGeo,pebbleMat,520);
+pebbles.frustumCulled=false;
+let pebbleCount=0;
+for(let i=0;i<520;i++){
+  const x=(Math.random()-.5)*88,z=(Math.random()-.5)*88;
+  if(Math.abs(x)<6&&z<-13&&z>-44)continue;
+  if((x-27)**2+(z+21)**2<100)continue;
+  const r=.035+Math.random()*.13;
+  litterDummy.position.set(x,.018,z);
+  litterDummy.rotation.set(Math.random()*.2,Math.random()*Math.PI,Math.random()*.2);
+  litterDummy.scale.set(r*(1+Math.random()),r*.45,r*(.7+Math.random()*.7));
+  litterDummy.updateMatrix();
+  pebbles.setMatrixAt(pebbleCount++,litterDummy.matrix);
+}
+pebbles.count=pebbleCount;
+pebbles.instanceMatrix.needsUpdate=true;
+scene.add(pebbles);
+
 // Natural broken silhouettes instead of perfectly smooth primitive boulders.
 function makeRockGeometry(seed){
   const geometry=new THREE.IcosahedronGeometry(1,2);
@@ -321,12 +379,16 @@ function makeRockGeometry(seed){
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const wave=Math.sin(x*8.7+seed)*Math.cos(y*6.1-seed*.7)*Math.sin(z*7.4+seed*1.3);
-    const broad=Math.sin(x*3.2+seed)*Math.cos(z*4.1-seed)*.075;
-    const factor=1+wave*.075+broad;
-    p.setXYZ(i,x*factor,y*factor,z*factor);
+    const broad=Math.sin(x*3.2+seed)*Math.cos(z*4.1-seed)*.12;
+    const ridge=Math.sin((x+z)*13+seed)*Math.cos(y*11-seed)*.035;
+    const factor=1+wave*.13+broad+ridge;
+    const flatten=1-Math.max(0,y)*.10;
+    p.setXYZ(i,x*factor,y*factor*flatten,z*factor);
   }
-  geometry.computeVertexNormals();
-  return geometry;
+  // Flat per-face normals preserve the broken, chipped silhouette of real stone.
+  const faceted=geometry.toNonIndexed();
+  faceted.computeVertexNormals();
+  return faceted;
 }
 const rockGeometries=[makeRockGeometry(2),makeRockGeometry(7),makeRockGeometry(13)];
 function rock(x,y,z,sx,sy,sz,material=stoneMat){
@@ -597,8 +659,13 @@ const canopyGeometry=new THREE.IcosahedronGeometry(1,2);
 
 // Jungle trees: layered crowns, exposed roots, branching limbs and instanced leaf detail.
 const foliageCanopies=[];
-const foliageLeafGeometry=new THREE.SphereGeometry(1,8,6);
-const foliageLeafMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88,side:THREE.DoubleSide});
+// Canopy detail uses actual lance-shaped leaves instead of tiny ellipsoids.
+const foliageLeafGeometry=tropicalLeafGeo;
+const foliageLeafMaterial=new THREE.MeshStandardMaterial({
+  color:0xffffff,map:leafTex,roughness:.91,side:THREE.DoubleSide,
+  alphaTest:.08
+});
+
 const foliageLeafCapacity=3200;
 const foliageLeafInstances=new THREE.InstancedMesh(foliageLeafGeometry,foliageLeafMaterial,foliageLeafCapacity);
 foliageLeafInstances.castShadow=false;foliageLeafInstances.receiveShadow=true;
