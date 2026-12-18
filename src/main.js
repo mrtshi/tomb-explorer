@@ -1036,10 +1036,9 @@ function addEnvironmentCopies(source,spots,{height=10,randomScale=.12,centerFoot
           isBark=dimensions.y>Math.max(dimensions.x,dimensions.z)*1.55&&dimensions.y>1.2;
         }
         if(isBark){
-          const tint=.9+Math.random()*.2;
-          treeBarkMaterial.color.setScalar(tint);
-          node.material=treeBarkMaterial;
-          return;
+          const barkMaterial=treeBarkMaterial.clone();
+          barkMaterial.color.multiplyScalar(.9+Math.random()*.2);
+          return barkMaterial;
         }else if(isLeaf){
           material.roughness=.9;
           material.envMapIntensity=.62;
