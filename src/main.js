@@ -75,10 +75,12 @@ new RGBELoader().setDataType(THREE.HalfFloatType).load(
   'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rainforest_trail_2k.hdr',
   (hdr)=>{
     hdr.mapping=THREE.EquirectangularReflectionMapping;
-    scene.background=hdr;
+    // Use the HDRI for physically based reflections and ambient illumination only.
+    // Keep the in-world procedural sky dome visible: never paint a photo panorama
+    // behind the playable level or beyond its authored horizon.
     scene.environment=environmentPmrem.fromEquirectangular(hdr).texture;
     scene.environmentIntensity=.58;
-    skyDome.visible=false;
+    skyDome.visible=true;
     environmentPmrem.dispose();
   },
   undefined,
