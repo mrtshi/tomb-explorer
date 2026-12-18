@@ -615,6 +615,7 @@ characterLoader.load(
     for(const material of [packFabric,packCanvas]){
       const relief=material.map.clone();relief.colorSpace=THREE.NoColorSpace;
       relief.needsUpdate=true;material.bumpMap=relief;material.bumpScale=.025;
+      material.needsUpdate=true;
     }
     const packShape=new THREE.Shape();
     const pw=.15, ph=.19, pr=.045;
