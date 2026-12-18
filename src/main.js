@@ -196,6 +196,9 @@ const groundMat=mat(0x85866a,1,groundTex,.22), stoneMat=mat(0xa99e82,.98,stoneTe
 darkStone=mat(0x626451,1,stoneTex,.20), mossMat=mat(0x526b3d,.99,mossTex,.14), leafMat=mat(0x183d2b,.97,leafTex,.055),
 leafLight=mat(0x376344,.96,leafTex,.055), woodMat=mat(0x765333,.98,barkTex,.21);
 const templeMat=mat(0xa99d7e,.98,masonryTex,.18);
+// Natural boulders use granular mineral stone, never the scanned block-masonry map.
+const naturalRockMat=mat(0x8d8878,.99,stoneTex,.26);
+const darkRockMat=mat(0x55594c,1,stoneTex,.23);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 boxGeo.setAttribute('uv2',boxGeo.attributes.uv);
@@ -398,9 +401,11 @@ function makeRockGeometry(seed){
   return faceted;
 }
 const rockGeometries=[makeRockGeometry(2),makeRockGeometry(7),makeRockGeometry(13)];
-function rock(x,y,z,sx,sy,sz,material=stoneMat){
+function rock(x,y,z,sx,sy,sz,material=naturalRockMat){
   const geometry=rockGeometries[Math.floor(Math.random()*rockGeometries.length)];
-  const mesh=new THREE.Mesh(geometry,material);
+  // Keep caller-selected value variation, but strip architectural brick maps from every boulder.
+  const rockMaterial=material===darkStone||material===darkRockMat?darkRockMat:naturalRockMat;
+  const mesh=new THREE.Mesh(geometry,rockMaterial);
   mesh.position.set(x,y+sy*.48,z);
   mesh.scale.set(sx,sy,sz);
   mesh.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI*2,(Math.random()-.5)*.2);
@@ -421,6 +426,8 @@ applyRelief(portalStone,43,'stone',.12);
 applyRelief(wornStoneMat,44,'stone',.15);
 applyRelief(stoneMat,45,'stone',.17);
 applyRelief(darkStone,46,'stone',.13);
+applyRelief(naturalRockMat,48,'stone',.24);
+applyRelief(darkRockMat,49,'stone',.22);
 applyRelief(woodMat,47,'bark',.12);
 const entranceWidth=5.4;
 const entranceFloor=.72;
@@ -505,9 +512,8 @@ function loadPolyHavenPBR(slug,material,repeatX,repeatY,normalStrength){
   },undefined,error=>console.warn('Poly Haven AO map unavailable:',slug,error));
 }
 loadPolyHavenPBR('forrest_ground_01',groundMat,38,38,.72);
-for(const material of [templeMat,stoneMat,darkStone]){
-  loadPolyHavenPBR('mossy_stone_wall',material,7.5,2.8,.82);
-}
+// Scanned mossy masonry belongs only on the temple; natural boulders retain mineral grain.
+loadPolyHavenPBR('mossy_stone_wall',templeMat,7.5,2.8,.82);
 // Scanned bark replaces the hand-painted fallback bark wherever procedural
 // trunks and roots are used.
 loadPolyHavenPBR('bark_brown_02',woodMat,1.15,3.8,.9);
@@ -947,9 +953,18 @@ for(let i=0;i<18;i++){
 // A real waterfall must originate at a visible rock ledge and land inside
 // the pool. Build the cliff first so the water sheet is never suspended in air.
 const fallX=31.5, fallZ=-22.0, cliffFaceZ=-23.55, fallTop=12.2, fallHeight=12.35;
-rock(fallX,0,cliffFaceZ,7.8,14.5,3.2,darkStone);
-rock(fallX-4.1,0,cliffFaceZ+.15,3.1,9.2,3.5,stoneMat);
-rock(fallX+4.0,0,cliffFaceZ+.1,3.2,10.8,3.4,stoneMat);
+// Broad overlapping outcrop masses form a continuous, unmistakable cliff face.
+rock(fallX,0,cliffFaceZ+.1,8.8,15.2,4.4,darkRockMat);
+rock(fallX-5.0,.1,cliffFaceZ+.35,4.2,10.8,4.0,naturalRockMat);
+rock(fallX+5.0,.15,cliffFaceZ+.3,4.4,11.6,4.2,naturalRockMat);
+// Angular shoulders and lower talus break the silhouette and anchor the cliff to the ground.
+for(let i=0;i<13;i++){
+  const side=i%2?1:-1, row=Math.floor(i/2);
+  rock(fallX+side*(5.8+Math.random()*2.0),.15+Math.random()*.45,
+    cliffFaceZ+.65+Math.random()*.55,1.25+Math.random()*1.5,
+    1.6+Math.random()*3.2,1.5+Math.random()*1.4,
+    i%3===0?darkRockMat:naturalRockMat);
+}
 // Broken overhanging cap stones define the lip from which the stream drops.
 for(let i=0;i<9;i++){
   const x=fallX-4.1+i*1.02;
@@ -1569,7 +1584,7 @@ function animate(){
  waterBump.offset.x=waterTex.offset.x;waterBump.offset.y=waterTex.offset.y;
  waterWaveClock.value=clock.elapsedTime;
  waterfallClock.value=clock.elapsedTime;
- fallTex.offset.y=(clock.elapsedTime*.34)%1;
+ fallTexture.offset.y=(clock.elapsedTime*.34)%1;
  waterfall.position.x=fallX+Math.sin(clock.elapsedTime*.65)*.012;\n for(let i=0;i<sprayCount;i++){\n   const [x,y,z,phase]=sprayBase[i];\n   const t=(clock.elapsedTime*.8+phase)%(Math.PI*2);\n   sprayPositions[i*3]=x+Math.sin(t*1.7)*.24;\n   sprayPositions[i*3+1]=y+Math.abs(Math.sin(t))* .55;\n   sprayPositions[i*3+2]=z+Math.cos(t*1.3)*.18;\n }\n sprayGeometry.attributes.position.needsUpdate=true;\n fallTexture.offset.y=(clock.elapsedTime*.22)%1;
  for(let i=0;i<moteCount;i++){
    const base=moteBase[i],phase=motePhase[i];
