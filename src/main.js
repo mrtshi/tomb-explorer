@@ -104,6 +104,8 @@ const mossTex=proceduralTexture('#344b2c','#82945a',19,512,'moss');
 mossTex.repeat.set(2,2);
 const leafTex=proceduralTexture('#173a27','#6d9660',27,512,'leaf');
 leafTex.repeat.set(1,1);
+const waterTex=proceduralTexture('#245c61','#a6d7ca',39,512,'water');
+waterTex.repeat.set(3,3);
 const mat=(color,roughness=1,map=null,bumpScale=.075)=>{
   const options={color,roughness,map};
   if(map){const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;options.bumpMap=bump;options.bumpScale=bumpScale;}
@@ -346,9 +348,10 @@ box(-24,.65,-8,1.2,.5,15,woodMat);
 for(let i=0;i<8;i++)cylinder(-24,.95,-15+i*2,.06,.06,1.1,woodMat,5).rotation.z=Math.PI/2;
 
 // Waterfall pool on the right
-const waterMat=new THREE.MeshStandardMaterial({color:0x3d8c91,metalness:.22,roughness:.2,transparent:true,opacity:.82});
-const water=new THREE.Mesh(new THREE.CircleGeometry(8,40),waterMat);water.rotation.x=-Math.PI/2;water.position.set(27,-.02,-21);scene.add(water);
-const fallMat=new THREE.MeshStandardMaterial({color:0xa7d5d0,transparent:true,opacity:.52,roughness:.2});
+const waterBump=waterTex.clone();waterBump.colorSpace=THREE.NoColorSpace;waterBump.needsUpdate=true;
+const waterMat=new THREE.MeshStandardMaterial({color:0x78b5b0,map:waterTex,bumpMap:waterBump,bumpScale:.055,metalness:.16,roughness:.24,transparent:true,opacity:.88});
+const water=new THREE.Mesh(new THREE.CircleGeometry(8,48),waterMat);water.rotation.x=-Math.PI/2;water.position.set(27,-.02,-21);scene.add(water);
+const fallMat=new THREE.MeshStandardMaterial({color:0xc0e4d9,map:waterTex,transparent:true,opacity:.58,roughness:.25});
 const waterfall=new THREE.Mesh(new THREE.PlaneGeometry(8,14),fallMat);waterfall.position.set(35,6,-22);scene.add(waterfall);
 
 // Playable explorer: load the supplied GLB character.
