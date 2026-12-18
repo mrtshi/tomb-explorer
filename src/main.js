@@ -176,13 +176,15 @@ leafLight=mat(0x376344,.96,leafTex,.055), woodMat=mat(0x765333,.98,barkTex,.21);
 const templeMat=mat(0xa99d7e,.98,masonryTex,.18);
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
+boxGeo.setAttribute('uv2',boxGeo.attributes.uv);
 function box(x,y,z,sx,sy,sz,material,shadow=true){const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;}
 function cylinder(x,y,z,r1,r2,h,material,segments=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=false;m.receiveShadow=true;scene.add(m);return m;}
-function sphere(x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=false;scene.add(m);return m;}
+function sphere(x,y,z,sx,sy,sz,material){const geometry=new THREE.SphereGeometry(1,20,14);geometry.setAttribute('uv2',geometry.attributes.uv);const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=false;scene.add(m);return m;}
 
 // Uneven jungle floor
 const floorGeo=new THREE.PlaneGeometry(100,100,80,80);
 floorGeo.rotateX(-Math.PI/2);
+floorGeo.setAttribute('uv2',floorGeo.attributes.uv);
 const pos=floorGeo.attributes.position;
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,Math.sin(x*.22)*.07+Math.cos(z*.19)*.06);}
 floorGeo.computeVertexNormals();
@@ -357,6 +359,7 @@ function makeRockGeometry(seed){
   }
   // Flat per-face normals preserve the broken, chipped silhouette of real stone.
   const faceted=geometry.toNonIndexed();
+  if(faceted.attributes.uv)faceted.setAttribute('uv2',faceted.attributes.uv);
   faceted.computeVertexNormals();
   return faceted;
 }
@@ -430,6 +433,47 @@ applyRelief(leafMat,53,'leaf',.018);
 applyRelief(leafLight,54,'leaf',.018);
 applyRelief(fernMat,55,'leaf',.025);
 applyRelief(fernTipMat,56,'leaf',.025);
+
+// 2K photogrammetry PBR sets from Poly Haven (CC0): real forest-floor and
+// moss-covered masonry scans. These replace the synthetic canvas noise on
+// the two largest surfaces in the level.
+const pbrTextureLoader=new THREE.TextureLoader();
+function loadPolyHavenPBR(slug,material,repeatX,repeatY,normalStrength){
+  const root='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/'+slug+'/'+slug+'_';
+  const configure=(texture,colorSpace)=>{
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.repeat.set(repeatX,repeatY);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),12);
+    texture.colorSpace=colorSpace;
+    texture.needsUpdate=true;
+    return texture;
+  };
+  pbrTextureLoader.load(root+'diff_2k.jpg',texture=>{
+    material.map=configure(texture,THREE.SRGBColorSpace);
+    material.color.set(0xffffff);
+    material.needsUpdate=true;
+  },undefined,error=>console.warn('Poly Haven diffuse map unavailable:',slug,error));
+  pbrTextureLoader.load(root+'nor_gl_2k.jpg',texture=>{
+    material.normalMap=configure(texture,THREE.NoColorSpace);
+    material.normalScale.set(normalStrength,normalStrength);
+    material.needsUpdate=true;
+  },undefined,error=>console.warn('Poly Haven normal map unavailable:',slug,error));
+  pbrTextureLoader.load(root+'rough_2k.jpg',texture=>{
+    material.roughnessMap=configure(texture,THREE.NoColorSpace);
+    material.roughness=1;
+    material.needsUpdate=true;
+  },undefined,error=>console.warn('Poly Haven roughness map unavailable:',slug,error));
+  pbrTextureLoader.load(root+'ao_2k.jpg',texture=>{
+    material.aoMap=configure(texture,THREE.NoColorSpace);
+    material.aoMapIntensity=1.15;
+    material.needsUpdate=true;
+  },undefined,error=>console.warn('Poly Haven AO map unavailable:',slug,error));
+}
+loadPolyHavenPBR('forrest_ground_01',groundMat,38,38,.72);
+for(const material of [templeMat,stoneMat,darkStone]){
+  loadPolyHavenPBR('mossy_stone_wall',material,7.5,2.8,.82);
+}
+
 
 // Main facade: two side wings and a header leave a full-height doorway.
 box(-7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
