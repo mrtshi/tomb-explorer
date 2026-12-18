@@ -185,7 +185,7 @@ for(let i=0;i<110;i++){
 
 // Dense, varied tropical grass. Instanced blades keep the added detail inexpensive.
 const grassMat=new THREE.MeshStandardMaterial({
-  color:0xffffff,roughness:.94,vertexColors:true,side:THREE.DoubleSide
+  color:0xffffff,roughness:.94,side:THREE.DoubleSide
 });
 const grassVerts=[
   -.055,0,0,  .055,0,0,
@@ -609,6 +609,13 @@ characterLoader.load(
     const packFabric=new THREE.MeshStandardMaterial({color:0x354638,roughness:.96});
     const packTrim=new THREE.MeshStandardMaterial({color:0x252d25,roughness:1});
     const packCanvas=new THREE.MeshStandardMaterial({color:0x697052,roughness:1});
+    // Woven canvas and weathered webbing give the expedition pack a tactile surface.
+    packFabric.map=proceduralTexture('#354638','#77836a',77,256,'bark');
+    packCanvas.map=proceduralTexture('#59634b','#a2a184',78,256,'ground');
+    for(const material of [packFabric,packCanvas]){
+      const relief=material.map.clone();relief.colorSpace=THREE.NoColorSpace;
+      relief.needsUpdate=true;material.bumpMap=relief;material.bumpScale=.025;
+    }
     const packShape=new THREE.Shape();
     const pw=.15, ph=.19, pr=.045;
     packShape.moveTo(-pw+pr,-ph);
@@ -659,6 +666,18 @@ characterLoader.load(
     const lowerSeam=new THREE.Mesh(new THREE.BoxGeometry(.20,.012,.012),packTrim);
     lowerSeam.position.set(0,-.145,-.091);
     packGroup.add(lowerSeam);
+    // Small expedition flask and top bedroll add believable silhouette detail.
+    const flaskMat=new THREE.MeshStandardMaterial({color:0x39483b,roughness:.72,metalness:.12});
+    const flask=new THREE.Mesh(new THREE.CylinderGeometry(.035,.042,.19,10),flaskMat);
+    flask.position.set(.19,-.005,-.012);flask.rotation.z=-.08;packGroup.add(flask);
+    const flaskCap=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.025,8),packTrim);
+    flaskCap.position.set(.19,.105,-.012);packGroup.add(flaskCap);
+    const bedroll=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.30,12),packCanvas);
+    bedroll.rotation.z=Math.PI/2;bedroll.position.set(0,.205,0);packGroup.add(bedroll);
+    for(const side of [-1,1]){
+      const tie=new THREE.Mesh(new THREE.BoxGeometry(.018,.075,.018),packTrim);
+      tie.position.set(side*.095,.205,-.018);packGroup.add(tie);
+    }
 
     // The model's front faces local +Z, so the backpack sits behind it on -Z.
     packGroup.position.set(0,1.13,-.145);
