@@ -255,10 +255,51 @@ const portalStone=mat(0x77745f,.96,masonryTex,.16);
 const reliefMat=mat(0x454638,.98,masonryTex,.10);
 const bronzeMat=mat(0x80653a,.48);
 const wornStoneMat=mat(0x8c8062,.98,masonryTex,.18);
+applyRelief(templeMat,41,'masonry',.13);
+applyRelief(facadeTrimMat,42,'masonry',.11);
+applyRelief(portalStone,43,'stone',.12);
+applyRelief(wornStoneMat,44,'stone',.15);
+applyRelief(stoneMat,45,'stone',.17);
+applyRelief(darkStone,46,'stone',.13);
+applyRelief(woodMat,47,'bark',.12);
 const entranceWidth=5.4;
 const entranceFloor=.72;
 const entranceTop=4.62;
 const sideWidth=(24-entranceWidth)/2;
+
+
+// High-frequency surface relief: independent grayscale maps avoid the painted-on look.
+function surfaceRelief(seed,kind='stone'){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#888';ctx.fillRect(0,0,512,512);
+  let n=seed>>>0;const rnd=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
+  for(let i=0;i<11500;i++){
+    const x=rnd()*512,y=rnd()*512;
+    const r=kind==='bark'?1+rnd()*2.5:.5+rnd()*3.8;
+    const v=Math.floor(90+rnd()*90);
+    ctx.globalAlpha=.12+rnd()*.25;ctx.fillStyle='rgb('+v+','+v+','+v+')';
+    if(kind==='bark')ctx.fillRect(x,y,.5+rnd()*1.4,3+rnd()*22);
+    else{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+  }
+  if(kind==='stone'||kind==='masonry'){
+    for(let i=0;i<240;i++){
+      const x=rnd()*512,y=rnd()*512;
+      ctx.globalAlpha=.12+rnd()*.2;ctx.strokeStyle=rnd()>.5?'#555':'#bbb';
+      ctx.lineWidth=.5+rnd()*1.4;ctx.beginPath();ctx.moveTo(x,y);
+      ctx.lineTo(x+(rnd()-.5)*24,y+(rnd()-.5)*18);ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.colorSpace=THREE.NoColorSpace;tex.anisotropy=8;return tex;
+}
+function applyRelief(material,seed,kind,scale=.10){
+  const detail=surfaceRelief(seed,kind);
+  if(material.map){detail.repeat.copy(material.map.repeat);detail.offset.copy(material.map.offset);}
+  material.bumpMap=detail;material.bumpScale=scale;
+  material.roughnessMap=detail;
+  material.needsUpdate=true;
+}
 
 // Main facade: two side wings and a header leave a full-height doorway.
 box(-7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
@@ -266,6 +307,23 @@ box(7.35,3.5,templeZ,sideWidth,7,2.2,templeMat);
 box(0,(entranceTop+7)/2,templeZ,entranceWidth,7-entranceTop,2.2,templeMat);
 box(0,7.1,templeZ,27,1.05,3,darkStone);
 box(0,6.52,templeZ+1.16,23.2,.18,.16,facadeTrimMat);
+
+// Recessed mortar joints break up the broad facade into believable hand-set blocks.
+for(const side of [-1,1]){
+  const frontZ=templeZ-1.115;
+  for(const y of [1.42,2.88,4.34,5.78]){
+    box(side*7.35,y,frontZ,9.0,.026,.025,reliefMat,false);
+  }
+  for(const xOffset of [-3.9,-1.95,0,1.95,3.9]){
+    const x=side*7.35+xOffset;
+    if(Math.abs(x)<3.25)continue;
+    box(x,3.5,frontZ,.026,6.55,.025,reliefMat,false);
+  }
+  // Subtle worn edges catch grazing light along the lower stone courses.
+  for(const y of [.76,1.52,2.28]){
+    box(side*7.35,y,frontZ+.012,8.9,.012,.018,wornStoneMat,false);
+  }
+}
 
 // Monumental portal jambs and lintel.
 for(const x of [-2.86,2.86]){
