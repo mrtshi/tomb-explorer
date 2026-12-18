@@ -108,27 +108,24 @@ box(0,1.7,templeZ+1.72,5.7,3.2,.2,mat(0x101b18));
 for(let x=-10;x<=10;x+=4){box(x,3.5,templeZ+1.4,1.05,6.7,1.2,stoneMat);box(x,6.9,templeZ+1.4,1.5,.45,1.5,darkStone);}
 for(let i=0;i<8;i++){box(-8+i*2.3,7.8,templeZ,1.9,.45,2.8,stoneMat);}
 
-// Weathered stone detailing on the temple facade.
+// Weathered stone detailing on the visible front face.
 const facadeTrimMat=mat(0x817a61,.98,stoneTex);
 const reliefMat=mat(0x514f3e,.98);
-for(let x=-10;x<=10;x+=2.5){
-  // Recessed block seams and worn horizontal courses.
-  box(x,2.15,templeZ-1.13,.035,3.8,.035,reliefMat,false);
+for(const x of [-8.5,-5,-1.5,1.5,5,8.5]){
+  box(x,2.15,templeZ+1.115,.035,3.8,.035,reliefMat,false);
 }
-box(0,6.25,templeZ-1.18,23.2,.16,.12,facadeTrimMat);
-box(0,1.05,templeZ-1.18,23.2,.22,.12,facadeTrimMat);
-// Repeating ancient relief panels above the entrance.
-for(let x=-9;x<=9;x+=3){
-  box(x,4.8,templeZ-1.18,1.05,1.45,.10,facadeTrimMat,false);
-  box(x,4.8,templeZ-1.245,.72,1.10,.035,reliefMat,false);
-  box(x,4.8,templeZ-1.27,.48,.82,.035,stoneMat,false);
-  box(x,5.25,templeZ-1.31,.16,.38,.035,reliefMat,false);
-  box(x,4.55,templeZ-1.31,.16,.30,.035,reliefMat,false);
+box(0,6.25,templeZ+1.16,23.2,.16,.12,facadeTrimMat);
+box(0,1.05,templeZ+1.16,23.2,.22,.12,facadeTrimMat);
+for(const x of [-8.5,-3,3,8.5]){
+  box(x,4.8,templeZ+1.17,1.25,1.55,.10,facadeTrimMat,false);
+  box(x,4.8,templeZ+1.235,.88,1.20,.035,reliefMat,false);
+  box(x,4.8,templeZ+1.26,.60,.92,.035,stoneMat,false);
+  box(x,5.25,templeZ+1.285,.18,.38,.035,reliefMat,false);
+  box(x,4.55,templeZ+1.285,.18,.30,.035,reliefMat,false);
 }
-// Broken coping stones and moss stains soften the clean silhouette.
 for(let i=0;i<18;i++){
   const x=-11+Math.random()*22;
-  const patch=sphere(x,.15+Math.random()*.12,templeZ-1.24,.35+Math.random()*.65,.035,.08,mossMat);
+  const patch=sphere(x,.15+Math.random()*.12,templeZ+1.17,.35+Math.random()*.65,.035,.08,mossMat);
   patch.rotation.y=Math.random()*Math.PI;
 }
 // Stairway leading to the entrance
