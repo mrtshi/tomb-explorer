@@ -57,17 +57,17 @@ skyDome.renderOrder=-10;scene.add(skyDome);
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 220);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.08;
 renderer.physicallyCorrectLights = true;
 app.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,1.65));
-const sun = new THREE.DirectionalLight(0xffe6c1,3.2);
+scene.add(new THREE.HemisphereLight(0xd9e8df,0x34432d,1.15));
+const sun = new THREE.DirectionalLight(0xffe6c1,2.8);
 sun.position.set(-25,42,22); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.bias=-0.00018;
@@ -195,22 +195,7 @@ for(let i=0;i<100;i++){
 }
 
 
-// Fern-like ground cover and scattered tropical plants.
-const fernMat=mat(0x315b38,.95), fernTipMat=mat(0x527747,.9);
-for(let i=0;i<110;i++){
-  const x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;
-  if(Math.abs(x)<11&&z<18&&z>-30)continue;
-  const group=new THREE.Group();group.position.set(x,0,z);
-  const count=5+Math.floor(Math.random()*4);
-  for(let j=0;j<count;j++){
-    const a=j/count*Math.PI*2, len=.35+Math.random()*.5;
-    const blade=new THREE.Mesh(new THREE.ConeGeometry(.09,len,5),Math.random()>.5?fernMat:fernTipMat);
-    blade.position.set(Math.cos(a)*len*.35,len*.48,Math.sin(a)*len*.35);
-    blade.rotation.z=-Math.cos(a)*.75;blade.rotation.x=Math.sin(a)*.75;
-    group.add(blade);
-  }
-  scene.add(group);
-}
+// Real rainforest ground-cover models are loaded below; primitive cone ferns removed.
 
 
 // Broad tropical ground leaves with a raised midrib and tapered tips.
@@ -238,22 +223,7 @@ const tropicalLeafMats=[
   new THREE.MeshStandardMaterial({color:0x557b43,roughness:.88,side:THREE.DoubleSide}),
   new THREE.MeshStandardMaterial({color:0x71894b,roughness:.92,side:THREE.DoubleSide})
 ];
-for(let i=0;i<88;i++){
-  const x=(Math.random()-.5)*84,z=(Math.random()-.5)*84;
-  if(Math.abs(x)<10&&z<18&&z>-30)continue;
-  const plant=new THREE.Group();plant.position.set(x,.01,z);
-  const leaves=4+Math.floor(Math.random()*4);
-  for(let j=0;j<leaves;j++){
-    const leaf=new THREE.Mesh(tropicalLeafGeo,tropicalLeafMats[Math.floor(Math.random()*tropicalLeafMats.length)]);
-    const a=j/leaves*Math.PI*2+Math.random()*.5;
-    leaf.rotation.set((Math.random()-.5)*.16,a,(Math.random()-.5)*.2);
-    leaf.scale.set(.72+Math.random()*.7,.65+Math.random()*.65,.72+Math.random()*.75);
-    leaf.position.y=Math.random()*.08;
-    plant.add(leaf);
-  }
-  scene.add(plant);
-  tropicalPlantGroups.push({plant,phase:Math.random()*Math.PI*2,baseX:plant.rotation.x,baseZ:plant.rotation.z});
-}
+// Hand-built placeholder leaf tufts replaced by textured GLB undergrowth assets.
 
 // Dense, varied tropical grass. Instanced blades keep the added detail inexpensive.
 const grassWindTime={value:0};
@@ -729,11 +699,94 @@ function tree(x,z,s=1){
     vine.rotation.z=(Math.random()-.5)*.12;
   }
 }
-for(let i=0;i<30;i++){
-  let x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;
-  if(Math.abs(x)<13&&z<5&&z>-32)continue;
-  tree(x,z,.7+Math.random()*.8);
+// Production environment assets: authored GLB models replace the primitive
+// tree crowns and cone ferns. The source models are CC0 and served from a CORS CDN.
+const environmentAssetLoader=new GLTFLoader();
+const jungleTreeSpots=[
+  [-37,-34],[-22,-39],[36,-37],[22,-40],[-40,-7],[40,8],
+  [-37,30],[-20,39],[20,39],[38,31],[-8,42],[9,42]
+];
+const buttressTreeSpots=[
+  [-31,-19],[31,-10],[-34,15],[34,20],[-17,31],[17,33]
+];
+const palmSpots=[[-28,-28],[29,-27],[-39,3],[38,28],[27,39]];
+function addEnvironmentCopies(source,spots,{height=10,randomScale=.12,centerFootprint=false,shadow=true}={}){
+  const sourceBounds=new THREE.Box3().setFromObject(source);
+  const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+  const sourceCenter=sourceBounds.getCenter(new THREE.Vector3());
+  const baseScale=height/Math.max(sourceSize.y,.001);
+  for(let i=0;i<spots.length;i++){
+    const [x,z]=spots[i];
+    const model=source.clone(true);
+    const scale=baseScale*(1+(Math.random()-.5)*randomScale);
+    model.scale.setScalar(scale);
+    if(centerFootprint)model.position.set(-sourceCenter.x*scale,-sourceBounds.min.y*scale,-sourceCenter.z*scale);
+    else model.position.y=-sourceBounds.min.y*scale;
+    model.rotation.y=Math.random()*Math.PI*2;
+    model.traverse((node)=>{
+      if(!node.isMesh)return;
+      node.castShadow=shadow;
+      node.receiveShadow=true;
+      node.frustumCulled=true;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of materials){
+        if(material && 'envMapIntensity' in material)material.envMapIntensity=.8;
+      }
+    });
+    const pivot=new THREE.Group();
+    pivot.position.set(x,0,z);
+    pivot.add(model);
+    scene.add(pivot);
+  }
 }
+function loadEnvironmentAsset(url,spots,options,fallback){
+  environmentAssetLoader.load(url,(gltf)=>{
+    addEnvironmentCopies(gltf.scene,spots,options);
+  },undefined,(error)=>{
+    console.warn('Environment asset could not be loaded:',url,error);
+    if(fallback)fallback();
+  });
+}
+// Large emergent canopy trees, buttress-root trees and coconut palms.
+loadEnvironmentAsset(
+  'https://cdn.3dassets.dev/assets/36136/v1/model.glb',
+  jungleTreeSpots,{height:13.5,randomScale:.18,shadow:true},
+  ()=>jungleTreeSpots.forEach(([x,z])=>tree(x,z,.95))
+);
+loadEnvironmentAsset(
+  'https://cdn.3dassets.dev/assets/36137/v1/model.glb',
+  buttressTreeSpots,{height:9.2,randomScale:.16,shadow:true},
+  ()=>buttressTreeSpots.forEach(([x,z])=>tree(x,z,1.05))
+);
+loadEnvironmentAsset(
+  'https://cdn.3dassets.dev/assets/6797/v1/model.glb',
+  palmSpots,{height:8.4,randomScale:.2,shadow:true},
+  ()=>palmSpots.forEach(([x,z])=>tree(x,z,.72))
+);
+// Textured fern clusters and mixed moss/fern/sapling ground-cover patches.
+const undergrowthSpots=[];
+for(let i=0;i<34;i++){
+  const x=(Math.random()-.5)*78,z=(Math.random()-.5)*78;
+  if(Math.abs(x)<8&&z<-13&&z>-38)continue;
+  if((x-27)**2+(z+21)**2<115)continue;
+  if(Math.abs(x+24)<6&&z>-25&&z<9)continue;
+  undergrowthSpots.push([x,z]);
+}
+loadEnvironmentAsset(
+  'https://cdn.3dassets.dev/assets/36145/v1/model.glb',
+  undergrowthSpots,{height:1.3,randomScale:.28,centerFootprint:true,shadow:false}
+);
+const fernSpots=[];
+for(let i=0;i<24;i++){
+  const x=(Math.random()-.5)*76,z=(Math.random()-.5)*76;
+  if(Math.abs(x)<7&&z<-13&&z>-38)continue;
+  if((x-27)**2+(z+21)**2<105)continue;
+  fernSpots.push([x,z]);
+}
+loadEnvironmentAsset(
+  'https://cdn.3dassets.dev/assets/36140/v1/model.glb',
+  fernSpots,{height:.62,randomScale:.34,centerFootprint:true,shadow:false}
+);
 foliageLeafInstances.count=foliageLeafCount;
 foliageLeafInstances.instanceMatrix.needsUpdate=true;
 if(foliageLeafInstances.instanceColor)foliageLeafInstances.instanceColor.needsUpdate=true;
