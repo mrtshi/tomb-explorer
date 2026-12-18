@@ -273,16 +273,27 @@ transformed.z+=cos(grassWindPhase*0.83)*transformed.y*0.035;
   );
 };
 grassMat.customProgramCacheKey=()=>'tomb-explorer-grass-wind-v1';
-const grassVerts=[
-  -.055,0,0,  .055,0,0,
-  -.035,.43,.018, .035,.43,.018,
-  0,1,.065
-];
+// Each instance is a small crossed tuft, not a single flat blade.
+const grassVerts=[],grassIndices=[];
+for(let blade=0;blade<5;blade++){
+  const angle=blade*Math.PI*.4;
+  const sideX=Math.cos(angle)*.052,sideZ=Math.sin(angle)*.052;
+  const bendX=Math.sin(angle)*.065,bendZ=Math.cos(angle)*.065;
+  const base=blade*5;
+  grassVerts.push(
+    -sideX,0,-sideZ, sideX,0,sideZ,
+    -sideX*.68+bendX*.45,.43,-sideZ*.68+bendZ*.45,
+    sideX*.68+bendX*.45,.43,sideZ*.68+bendZ*.45,
+    bendX,1,bendZ
+  );
+  grassIndices.push(base,base+1,base+2,base+1,base+3,base+2,
+    base+2,base+3,base+4,base+2,base+4,base,base+3,base+1,base+4);
+}
 const grassGeo=new THREE.BufferGeometry();
 grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(grassVerts,3));
-grassGeo.setIndex([0,1,2,1,3,2,2,3,4,2,4,0,3,1,4]);
+grassGeo.setIndex(grassIndices);
 grassGeo.computeVertexNormals();
-const grassCount=2300;
+const grassCount=4200;
 const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,grassCount);
 grassInstances.frustumCulled=false;
 const grassDummy=new THREE.Object3D();
