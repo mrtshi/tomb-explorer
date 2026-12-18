@@ -220,6 +220,7 @@ for(let i=0;i<100;i++){
 
 
 // Real rainforest ground-cover models are loaded below; primitive cone ferns removed.
+const fernMat=mat(0x315b38,.95), fernTipMat=mat(0x527747,.9);
 
 
 // Broad tropical ground leaves with a raised midrib and tapered tips.
