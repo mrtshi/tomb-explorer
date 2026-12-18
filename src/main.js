@@ -823,6 +823,102 @@ characterLoader.load(
       packGroup.position.y += 0.14; // Raise the pack higher on the upper back.
     } else characterModel.add(packGroup);
 
+    // Expedition outfit: layered leather harness, field belt, utility pouches and rugged boots.
+    const gearLeather=new THREE.MeshStandardMaterial({color:0x30251b,roughness:.94});
+    const gearCanvas=new THREE.MeshStandardMaterial({color:0x596044,roughness:1});
+    const gearCanvasLight=new THREE.MeshStandardMaterial({color:0x777657,roughness:.98});
+    const gearMetal=new THREE.MeshStandardMaterial({color:0x927443,roughness:.58,metalness:.62});
+    const gearDark=new THREE.MeshStandardMaterial({color:0x1c211c,roughness:.92});
+    for(const mat of [gearLeather,gearCanvas,gearCanvasLight]){
+      mat.map=proceduralTexture(
+        mat===gearCanvas?'#454f38':mat===gearCanvasLight?'#66634b':'#30251b',
+        mat===gearCanvas?'#85866a':mat===gearCanvasLight?'#a29a73':'#65513a',
+        mat===gearCanvas?101:mat===gearCanvasLight?102:103,256,'ground'
+      );
+      const bump=mat.map.clone();bump.colorSpace=THREE.NoColorSpace;
+      bump.needsUpdate=true;mat.bumpMap=bump;mat.bumpScale=.018;
+    }
+    const gearGroup=new THREE.Group();
+    const makeGearMesh=(geometry,material,x,y,z,rx=0,ry=0,rz=0)=>{
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);
+      mesh.castShadow=true;mesh.receiveShadow=true;gearGroup.add(mesh);return mesh;
+    };
+    const makeGearStrap=(points,radius=.018,material=gearLeather)=>{
+      const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,radius,7,false),material);
+      mesh.castShadow=true;mesh.receiveShadow=true;gearGroup.add(mesh);return mesh;
+    };
+
+    // Cross-body shoulder harness and padded chest straps.
+    makeGearStrap([[-.135,1.72,.035],[-.145,1.58,.105],[-.105,1.40,.135],[-.075,1.17,.13]],.026,gearLeather);
+    makeGearStrap([[.135,1.72,.035],[.145,1.58,.105],[.105,1.40,.135],[.075,1.17,.13]],.026,gearLeather);
+    makeGearStrap([[-.12,1.68,.11],[-.04,1.48,.15],[.045,1.31,.15],[.12,1.18,.10]],.014,gearCanvasLight);
+    makeGearStrap([[.12,1.68,.11],[.04,1.48,.15],[-.045,1.31,.15],[-.12,1.18,.10]],.014,gearCanvasLight);
+    // Small brass adjusters on the shoulder webbing.
+    for(const side of [-1,1]){
+      makeGearMesh(new THREE.BoxGeometry(.065,.035,.018),gearMetal,side*.125,1.59,.125);
+      makeGearMesh(new THREE.BoxGeometry(.045,.022,.012),gearDark,side*.125,1.59,.138);
+    }
+
+    // Expedition waist belt, stitched edging and a worn brass buckle.
+    const belt=new THREE.Mesh(new THREE.TorusGeometry(.158,.025,8,36),gearLeather);
+    belt.rotation.x=Math.PI/2;belt.scale.set(1,.78,1);belt.position.set(0,1.055,0);
+    belt.castShadow=true;belt.receiveShadow=true;gearGroup.add(belt);
+    makeGearMesh(new THREE.BoxGeometry(.085,.075,.025),gearMetal,0,1.055,.145);
+    makeGearMesh(new THREE.BoxGeometry(.052,.044,.012),gearDark,0,1.055,.163);
+    for(const side of [-1,1]){
+      const pouch=makeGearMesh(new THREE.BoxGeometry(.105,.145,.085),gearCanvas,side*.205,1.015,.015,0,0,side*-.06);
+      const flap=makeGearMesh(new THREE.BoxGeometry(.112,.043,.094),gearCanvasLight,side*.205,1.083,.018,0,0,side*-.06);
+      makeGearMesh(new THREE.BoxGeometry(.022,.025,.012),gearMetal,side*.205,1.06,.071);
+      makeGearMesh(new THREE.BoxGeometry(.012,.105,.012),gearLeather,side*.205,1.01,.066);
+    }
+    // Small front field pouch and a compact compass case.
+    makeGearMesh(new THREE.BoxGeometry(.13,.105,.07),gearLeather,0,1.17,.16);
+    makeGearMesh(new THREE.BoxGeometry(.135,.035,.078),gearCanvasLight,0,1.225,.16);
+    makeGearMesh(new THREE.CylinderGeometry(.026,.026,.012,16),gearMetal,.09,1.31,.145,Math.PI/2,0,0);
+
+    // Attach the outfit to the animated torso so it follows the character rather than the world.
+    characterModel.add(gearGroup);
+    characterModel.updateMatrixWorld(true);
+    const gearAnchor=characterModel.getObjectByName('Spine')||
+      characterModel.getObjectByName('Spine01')||
+      characterModel.getObjectByName('Spine02');
+    if(gearAnchor)gearAnchor.attach(gearGroup);
+
+    // Rugged leather field boots, with layered soles, ankle collars, toe caps and brass eyelets.
+    const findBone=(part)=>{
+      let found=null;
+      characterModel.traverse(node=>{
+        if(!found&&node.isBone&&node.name.toLowerCase().includes(part))found=node;
+      });
+      return found;
+    };
+    for(const side of [-1,1]){
+      const boot=new THREE.Group();
+      const sole=new THREE.Mesh(new THREE.BoxGeometry(.145,.035,.265),gearDark);
+      sole.position.set(0,.018,.025);boot.add(sole);
+      const welt=new THREE.Mesh(new THREE.BoxGeometry(.15,.018,.27),gearMetal);
+      welt.position.set(0,.039,.025);boot.add(welt);
+      const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.105,4,8),gearLeather);
+      upper.scale.set(1,1,1.45);upper.position.set(0,.105,-.005);boot.add(upper);
+      const toe=new THREE.Mesh(new THREE.SphereGeometry(.066,12,8),gearCanvas);
+      toe.scale.set(1,.62,1.35);toe.position.set(0,.075,.078);boot.add(toe);
+      const collar=new THREE.Mesh(new THREE.CylinderGeometry(.052,.06,.105,12),gearCanvasLight);
+      collar.position.set(0,.19,-.012);boot.add(collar);
+      for(let eye=0;eye<3;eye++){
+        const stud=new THREE.Mesh(new THREE.SphereGeometry(.009,6,5),gearMetal);
+        stud.position.set(side*.052,.115+eye*.026,.025);boot.add(stud);
+      }
+      boot.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+      boot.position.set(side*.105,.015,0);
+      characterModel.add(boot);
+      characterModel.updateMatrixWorld(true);
+      const footBone=findBone(side<0?'leftfoot':'rightfoot')||
+        findBone(side<0?'leftankle':'rightankle');
+      if(footBone)footBone.attach(boot);
+    }
+
     // Fine, low-amplitude material relief adds skin pores, textile grain and hair breakup.
     const skinDetail=surfaceRelief(91,'skin');
     const fabricDetail=surfaceRelief(92,'ground');
