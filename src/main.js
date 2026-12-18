@@ -284,8 +284,10 @@ characterLoader.load(
       characterModel.getObjectByName('Spine01') ||
       characterModel.getObjectByName('Spine02') ||
       characterModel.getObjectByName('Spine');
-    if(backpackAnchor) backpackAnchor.attach(packGroup);
-    else characterModel.add(packGroup);
+    if(backpackAnchor){
+      backpackAnchor.attach(packGroup);
+      packGroup.position.y += 0.14; // Raise the pack higher on the upper back.
+    } else characterModel.add(packGroup);
 
     characterModel.traverse((node)=>{
       if(node.isMesh){
