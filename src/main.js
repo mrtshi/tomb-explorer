@@ -183,6 +183,7 @@ let characterModel=null;
 let characterReady=false;
 let characterMixer=null;
 let characterActions={};
+let airborneArmsAction=null;
 let activeCharacterAction=null;
 let characterMotion='Idle';
 let characterJumping=false;
@@ -313,29 +314,42 @@ characterLoader.load(
     }
     function playJumpAir(){
       const air=characterActions.JumpAir;
-      const idle=characterActions.Idle;
       if(!air)return;
       if(activeCharacterAction&&activeCharacterAction!==air)activeCharacterAction.fadeOut(0.12);
-      // Blend a little of the relaxed idle pose into the airborne clip,
-      // reducing the overly wide arm spread without changing walk/run/idle.
-      if(idle&&idle!==air){
-        idle.reset();
-        idle.enabled=true;
-        idle.setLoop(THREE.LoopRepeat,Infinity);
-        idle.setEffectiveTimeScale(1);
-        idle.setEffectiveWeight(0.28);
-        idle.fadeIn(0.12);
-        idle.play();
-      }
       air.reset();
       air.enabled=true;
       air.setLoop(THREE.LoopRepeat,Infinity);
       air.clampWhenFinished=false;
       air.setEffectiveTimeScale(1.25);
-      air.setEffectiveWeight(0.72);
+      air.setEffectiveWeight(1);
       air.fadeIn(0.12);
       air.play();
+      if(airborneArmsAction){
+        airborneArmsAction.reset();
+        airborneArmsAction.enabled=true;
+        airborneArmsAction.setLoop(THREE.LoopRepeat,Infinity);
+        airborneArmsAction.setEffectiveTimeScale(1);
+        airborneArmsAction.setEffectiveWeight(1);
+        airborneArmsAction.fadeIn(0.12);
+        airborneArmsAction.play();
+      }
       activeCharacterAction=air;
+    }
+    // Use the Jump air body pose while borrowing only the relaxed arm tracks
+    // from Idle. This keeps the airborne legs/torso intact and lowers the arms.
+    if(characterActions.JumpAir&&characterActions.Idle){
+      const armTrack=(track)=>/LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand/.test(track.name);
+      const jumpClip=characterActions.JumpAir.getClip();
+      const bodyTracks=jumpClip.tracks.filter(track=>!armTrack(track));
+      const idleArmTracks=characterActions.Idle.getClip().tracks.filter(armTrack);
+      if(bodyTracks.length&&idleArmTracks.length){
+        characterActions.JumpAir=characterMixer.clipAction(
+          new THREE.AnimationClip('JumpAirBody',jumpClip.duration,bodyTracks)
+        );
+        airborneArmsAction=characterMixer.clipAction(
+          new THREE.AnimationClip('JumpAirRelaxedArms',characterActions.Idle.getClip().duration,idleArmTracks)
+        );
+      }
     }
     characterMixer.addEventListener('finished',(event)=>{
       if(event.action===characterActions.JumpStart&&characterJumping&&characterActions.JumpAir){
@@ -427,7 +441,7 @@ function updatePlayer(dt){
       characterJumping=false;
       landingPulse=1;
       // Stop the temporary idle-pose blend used only while airborne.
-      if(characterActions.Idle&&characterActions.Idle!==activeCharacterAction)characterActions.Idle.fadeOut(0.10);
+      if(airborneArmsAction)airborneArmsAction.fadeOut(0.10);
       playCharacterAction(characterMotion,0.12);
     }
   }
